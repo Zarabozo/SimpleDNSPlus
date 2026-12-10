@@ -11,10 +11,23 @@ WriteMakefile(
   LICENSE            => 'perl_5',
   MIN_PERL_VERSION   => '5.014',
   CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '6.64' },
-  TEST_REQUIRES      => { 'Test::More'          => '0.98' },
-  PREREQ_PM          => { 'LWP::UserAgent'      => '0' },
-  test               => { RECURSIVE_TEST_FILES  => 1 },
-  clean              => { FILES                 => 'SimpleDNSPlus-* cover_db' },
+  TEST_REQUIRES      => {
+    'Digest::MD5'    => '0',
+    'File::Find'     => '0',
+    'HTTP::Response' => '0',
+    'MIME::Base64'   => '0',
+    'Test::More'     => '0.98',
+  },
+  PREREQ_PM => {
+    'Encode'         => '0',
+    'HTTP::Request'  => '0',
+    'HTTP::Status'   => '0',
+    'JSON::PP'       => '2',
+    'LWP::UserAgent' => '6',
+    'URI'            => '0',
+  },
+  test  => { RECURSIVE_TEST_FILES => 1 },
+  clean => { FILES                => 'SimpleDNSPlus-* cover_db' },
 
   # GNU tar options: on Windows every file would otherwise go in as executable, and with
   # the local owner's name. Under nmake, cmd reads a "/" after a word as a switch, so the
