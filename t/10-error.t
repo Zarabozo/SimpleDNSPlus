@@ -24,6 +24,19 @@ my $without_place = do {
   SimpleDNSPlus::Error->new(message => 'Nowhere');
 };
 
+# Code of the top package, whose name has no "::" after it, and of a package that only
+# starts with the same letters and is not part of the module.
+my $in_top_package = do {
+
+  package SimpleDNSPlus;    ## no critic (Modules::ProhibitMultiplePackages)
+  sub { return SimpleDNSPlus::Error->new(message => 'From the top package') };
+};
+my ($in_other_package, $other_package_line) = do {
+
+  package SimpleDNSPlusExtras;    ## no critic (Modules::ProhibitMultiplePackages)
+  (sub { return SimpleDNSPlus::Error->new(message => 'From other code') }, __LINE__);
+};
+
 subtest 'the base class' => sub {
   my $error = SimpleDNSPlus::Error->new(message => 'Something failed');
   my $line  = __LINE__ - 1;
@@ -64,6 +77,12 @@ subtest 'throw' => sub {
   my $deep_line = __LINE__ - 1;
   is($deep->file, __FILE__,   'frames inside the module are skipped: file');
   is($deep->line, $deep_line, 'frames inside the module are skipped: line');
+
+  my $from_top = $in_top_package->();
+  my $top_line = __LINE__ - 1;
+  is($from_top->line, $top_line, 'the top package is module code too');
+
+  is($in_other_package->()->line, $other_package_line, 'a package with a similar name is not');
 };
 
 subtest 'Transport' => sub {
