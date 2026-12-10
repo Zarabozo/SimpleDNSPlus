@@ -160,6 +160,10 @@ with the API v. 2 know. From then on it uses the API v. 2 where the server has i
 API v. 1 where it does not. See L</server_version> and L</api>, and the arguments of L</new>
 that state either one in advance.
 
+A server before 8.0 answers that request with C<404 Not Found>, because it has no API
+v. 2. That is the answer the module expects from it, and nothing is wrong when the server's
+log shows it. With C<server_version> given to L</new> the request is never made.
+
 Most of the operations are still to come. What each server version does is described in
 F<docs/api-by-version.md> in the repository.
 
