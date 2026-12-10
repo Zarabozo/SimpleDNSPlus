@@ -9,9 +9,6 @@ use Test::More;
 
 use SimpleDNSPlus::ZoneFile;
 
-# "record" is the DNS word here, and the only thing it can mean.
-## no critic (NamingConventions::ProhibitAmbiguousNames)
-
 # A warning from the code under test is a defect: it is kept and fails the last test.
 my @warnings;
 local $SIG{__WARN__} = sub { push @warnings, $_[0] };

@@ -12,9 +12,6 @@ use SimpleDNSPlus::ZoneFile::Lexer;
 
 our $VERSION = '0.001';
 
-# "record" is the DNS word here, and the only thing it can mean.
-## no critic (NamingConventions::ProhibitAmbiguousNames)
-
 my $MAX_TTL = 2**31 - 1;
 
 my %SECONDS_IN = (s => 1, m => 60, h => 3600, d => 86_400, w => 604_800);
