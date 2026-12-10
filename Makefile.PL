@@ -43,6 +43,7 @@ WriteMakefile(
     prereqs        => {
       develop => {
         requires => {
+          'Devel::Cover'            => '0',
           'Module::CPANTS::Analyse' => '1.00',
           'Perl::Critic'            => '0',
           'Perl::Tidy'              => '20260826',
