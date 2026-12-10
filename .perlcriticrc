@@ -1,0 +1,11 @@
+severity = 3
+verbose = %f:%l:%c [%p] %m\n
+program-extensions = .pl .t
+
+# Most patterns here are short matches on URLs, headers and server answers, where /x adds
+# nothing.
+[-RegularExpressions::RequireExtendedFormatting]
+
+# One-line accessors are clearer without unpacking @_.
+[Subroutines::RequireArgUnpacking]
+short_subroutine_statements = 1
