@@ -60,6 +60,11 @@ sub request {
   my $answer   = $self->{user_agent}->request($request);
   my $response = _response_from($answer, $request);
   return $response if $response->is_success || $options{any_status};
+  return $self->throw_for($response);
+}
+
+sub throw_for {
+  my ($self, $response) = @_;
   return SimpleDNSPlus::Error::HTTP->throw(
     message => $self->_failure_message($response),
     status  => $response->status,
@@ -382,6 +387,15 @@ when the server answered with a status outside 200 to 299, unless C<any_status> 
 Redirects are not followed, so a 301 is one of these too.
 
 =back
+
+=head2 throw_for
+
+  my $response = $transport->request(GET => $path, any_status => 1);
+  $transport->throw_for($response) if !$response->is_success && $response->status != 404;
+
+Dies with the L<SimpleDNSPlus::Error::HTTP> that L</request> throws for a response. It is
+for a caller that asked for C<any_status> because some statuses mean something to it, and
+wants the usual error for the others.
 
 =head2 url
 
