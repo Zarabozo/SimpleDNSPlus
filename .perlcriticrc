@@ -9,3 +9,7 @@ program-extensions = .pl .t
 # One-line accessors are clearer without unpacking @_.
 [Subroutines::RequireArgUnpacking]
 short_subroutine_statements = 1
+
+# Each error class answers this for the base class, which is the one that calls it.
+[Subroutines::ProhibitUnusedPrivateSubroutines]
+allow = _default_message
