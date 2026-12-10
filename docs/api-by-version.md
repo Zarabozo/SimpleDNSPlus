@@ -1,0 +1,384 @@
+# The Simple DNS Plus HTTP API, version by version
+
+This is what the servers actually do, as recorded by `tools/capture.pl` against one installation
+of each version. The recorded requests and answers are in `t/fixtures/capture/<version>/`, and
+every statement below can be checked there. Where the vendor's documentation and a server
+disagree, this document follows the server.
+
+| Version | Build captured | API | HTTP server |
+|---|---|---|---|
+| 5.0 | 5.0.125 | v1, 12 commands | built in |
+| 5.2 | 5.2.129 | v1, 26 commands | built in |
+| 5.3 | 5.3.104 | v1, 26 commands | Windows http.sys |
+| 6.0 | 6.0.120 | v1, 24 documented commands | http.sys |
+| 8.0 | 8.0.110 | v1 at the root, v2 under `/v2` | http.sys |
+| 9.1 | 9.1.117 | v2 at the root and under `/v2`; v1 optional | http.sys |
+
+## Telling the versions apart
+
+- **`Server` header.** Every version puts the product version there:
+  `Simple-DNS-Plus/5.2.129.0`, and from 5.3 on `Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0`.
+  5.0 to 5.3 send it on every answer, including a 401. From 6.0 on it is only on answers to
+  authenticated requests; a 401 carries just `Microsoft-HTTPAPI/2.0`.
+- **`GET /`.** 5.0 to 6.0 answer 200 with an HTML page. 8.0 and 9.1 answer 301 to
+  `/index.html`, and that redirect has no product version.
+- **`GET /swagger.json`.** 404 up to 5.3. From 6.0 on it is the definition of whichever API is
+  at the root. 8.0 and 9.1 always have the v2 definition at `/v2/swagger.json`.
+- **Which API is where, on 8.0 and 9.1.** One option, `HTTPAPI_EnableV1`, decides. When it is
+  on (the default on 8.0), v1 is at the root and v2 is under `/v2`. When it is off (the default
+  on 9.1), v2 is at the root and v1 is gone. **v2 answers under `/v2` in both cases**, so a
+  client that always uses `/v2` never has to care. `GET /zonelist` tells whether v1 is there.
+- **Content type.** 5.0 and 5.2 write `charset=utf-8`; the http.sys versions write
+  `charset=UTF-8`.
+
+## v1: how commands are sent
+
+A command is the path (`/zonelist`, `/addrecord`) and its parameters. For every command tried,
+on every version:
+
+- GET with the parameters in the URL works, including commands that change data.
+- POST with a form body works, as does POST with the parameters in the URL, and POST with some
+  parameters in the URL and the rest in the form.
+- POST with no body works for commands without parameters.
+- The command name is not case sensitive (`/ZONELIST` works).
+- `/zonelist/` (trailing slash) is 404 on 5.0 and 5.2 and works from 5.3 on.
+- Zone names are not case sensitive, and a trailing dot is accepted.
+- Zone data as a plain-text request body (`POST /updatezone?zone=...` with the file as the body)
+  works only from 6.0 on; before that the answer is 406. The `data` form parameter works
+  everywhere.
+
+Answers are plain text or XML. No v1 command returns JSON; `format=json` is ignored and the
+default format comes back.
+
+## v1: commands by version
+
+The 9.1 column is 9.1 with the v1 option switched on.
+
+| Command | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|---|---|---|---|---|---|
+| `status` | yes | yes | yes | yes | yes | yes |
+| `zonelist` | `listtype` only | yes | yes | yes | yes | yes |
+| `getzone` | yes | yes | yes | yes | yes | yes |
+| `updatezone` | yes | yes | yes | yes | yes | yes |
+| `removezone` | yes | yes | yes | yes | yes | yes |
+| `addrecord`, `updaterecord`, `removerecord` | yes | yes | yes | yes | yes | yes |
+| `updatehost` | yes | yes | yes | yes | yes | yes |
+| `clearcache` | yes | yes | yes | yes | yes | yes |
+| `reloadall`, `loadzone` | yes | yes | yes | undocumented | undocumented | undocumented |
+| `zonestatus` | no | yes | yes | yes | yes | yes |
+| `suspendzone`, `resumezone` | no | yes | yes | yes | yes | yes |
+| `zonegrouplist`, `addzonegroup`, `renamezonegroup`, `removezonegroup` | no | yes | yes | yes | yes | yes |
+| `getconfig` | no | yes | yes | yes | yes | no |
+| `addaliaszone`, `aliaszonelist` | no | yes | yes | no | no | no |
+| `zoneversions`, `getzoneversion` | no | no | no | yes | yes | yes |
+
+"Undocumented" means the command answers 200 although the server's own API definition no
+longer lists it.
+
+`updateconfig`, `pluginstate`, `getpluginconfig` and `updatepluginconfig` exist from 5.2 on but
+were only probed with unknown plug-ins (404); they are not captured yet.
+
+A command a version does not have answers 404, exactly like an unknown zone. The answer cannot
+tell the two apart, so the client has to know the command table.
+
+## v1: answers
+
+### Status
+
+`/status` returns text by default, `format=xml` or `format=html` on request. The XML is
+`<status><section id text><item id text value valueText? /></section></status>`.
+
+From 5.2 on the XML declaration says `encoding="utf-16"` while the bytes and the `Content-Type`
+are UTF-8. A strict XML parser refuses that, so the declaration has to be ignored.
+
+### Zone list
+
+| Request | 5.0 | 5.2 and later |
+|---|---|---|
+| `/zonelist` | names, one per line | the same |
+| `?listtype=xml` | XML | XML |
+| `?format=xml` | ignored: plain names | XML |
+| `?listtype=simple`, `primary`, `secondary` | names | names |
+| `?listtype=extended` | `P name - group` or `S name primaryIP group` per line | the same |
+| `?zonegroup=N` | filters; the `group` attribute is then left out of the XML | the same |
+
+`listtype=xml` is the one spelling that gives XML on every version. When both are given,
+`format` wins from 5.2 on.
+
+XML: `<zones><zone name type="primary|secondary" group primaryIP? suspended="true"? /></zones>`.
+`suspended` is present only when true. An unknown group gives an empty list, not an error. Lines
+end in CRLF.
+
+### Zone file
+
+`/getzone?zone=` returns the zone file as text.
+
+- 5.0 to 5.3 return the file exactly as it was sent, until the first record command touches the
+  zone; from then on it is the server's own layout.
+- 6.0 and later always return the server's layout: records sorted by name, the owner name left
+  blank when it repeats, `IN` only on the SOA line, names relative to the zone, `@` for the zone
+  itself, the SOA spread over seven commented lines.
+- A secondary zone that has never transferred returns 200 with an empty body.
+- Record commands set the serial to the date form `YYYYMMDDnn`.
+
+A reader of these files must therefore handle both a hand-written layout and the server's own.
+
+### Zone status (5.2 and later)
+
+`<zonestatus name file serial group suspended loaded type primaryIP? expired? lastRefresh?
+nextRefresh? />`
+
+- 5.2 and 5.3 label this XML `text/plain`; 6.0 and later `text/xml`.
+- From 6.0 on `file` is `-` (zones are no longer files) and a secondary zone without data has
+  `serial="-"`; before that it is `0`.
+
+### Zone groups (5.2 and later)
+
+- `addzonegroup?name=` answers with the new id as plain text. Ids are not reused.
+- `zonegrouplist` gives `id name` lines, or `<zonegroups><zonegroup id name /></zonegroups>`.
+- **`removezonegroup` on a group that has zones removes those zones too**, without a warning.
+- 5.0 has no group commands, but its `updatezone` accepts `zonegroup` and its lists report it.
+- 5.3 stores group names in lower case: `Capture group` comes back as `capture group`.
+
+### Alias zones (5.2 and 5.3 only)
+
+`addaliaszone?zone=&aliasfor=` and `aliaszonelist?zone=` (`<aliaszones for><zone name group
+/></aliaszones>`). An alias shows in the zone list as an ordinary primary zone and shares the
+file of its target. Asking for the aliases of an alias returns the target.
+
+### Zone versions (6.0 and later)
+
+`zoneversions?zone=` gives `<zoneversions zone><version serial timeutc current description
+/></zoneversions>`, and `getzoneversion?zone=&serial=` gives that version's zone file.
+
+### Changing records
+
+| Command | Meaning | Answer |
+|---|---|---|
+| `addrecord` zone, name, type, data, ttl?, comment? | adds one record | `OK - Added A-record for www.example.com to zone example.com` |
+| `updaterecord` same parameters | replaces every record of that name and type; creates it when there is none | `OK - Updated ...` (5.0 writes `OK - Update`) |
+| `removerecord` zone, name, type, data? | removes the matching record, or every record of the name and type without `data` | `OK - Removed A-record(s) ...`, also when nothing matched |
+| `updatehost` host, data?, comment? | sets the only address of a host, finding the zone itself; A or AAAA by the form of the address | `OK - Updated A-record host=address (zone=...)` |
+
+- A record name without a trailing dot is relative to the zone, even when it already ends with
+  the zone name: `nodot.example.com` in `example.com` becomes `nodot.example.com.example.com`.
+  `@` is the zone itself.
+- The type is not case sensitive.
+- `updatehost` without `data`, with empty `data`, or with data that is not an address removes
+  the host's addresses and answers 200. A mistyped address therefore deletes the record. This
+  was not tried on 9.1, where the v2 form of the request stops the server (see the last
+  chapter).
+
+Record types `addrecord` accepts:
+
+| Type | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|---|---|---|---|---|---|
+| A, AAAA, AFSDB, CNAME, DNAME, HINFO, LOC, MX, NAPTR, NS, PTR, RP, SPF, SRV, TXT | yes | yes | yes | yes | yes | yes |
+| DS | no | yes | yes | yes | yes | yes |
+| TLSA | no | no | yes | yes | yes | yes |
+| CAA | no | no | no | yes | yes | yes |
+| HTTPS, SVCB | no | no | no | no | no | yes |
+| ALIAS, SSHFP | no | no | no | no | no | no |
+| URI | no | no | no | no | no | no |
+
+"No" here means the sample record was refused, with `invalid record type` or, for SSHFP on every
+version and ALIAS from 5.3 on, `invalid record data`. Several other spellings of the data were
+tried by hand on 6.0 and refused the same way. v2 gives the same table on 8.0 and 9.1.
+
+### Record types in a zone file
+
+`updatezone` answers 200 for a zone file that has records of types the server does not have,
+and for lines that are not records at all. **It then drops those records without saying so.**
+The table above holds for zone files too: what `addrecord` refuses, a zone file loses.
+
+- 6.0 and later drop them at once; reading the zone back shows them gone. v2 does the same
+  (`PUT .../masterfile` answers 200).
+- 5.0 to 5.3 return the file as it was sent, so the records look stored. They are gone after
+  the next record command on the zone.
+- A record in the generic form of RFC 3597 (`TYPE65534 \# 4 0A000001`) is kept by every version.
+  That form is a way to store a type the server does not know.
+- 5.0 adds a comment of its own to records made by `addrecord`
+  (`;Added via HTTP API at 12/9/2026 9:11:33 PM`).
+
+A client that sends a zone file can only know what was kept by reading the zone back.
+
+## v1: errors
+
+| Status | When | Body |
+|---|---|---|
+| 401 | no or wrong credentials | 5.0, 5.2: `*Error 401 Authorization Required*`; 5.3, 6.0: `Unauthorized`; 8.0, 9.1: empty |
+| 404 | unknown zone, unknown command, unknown version or plug-in | 5.0, 5.2: `*Error 404 Document Not Found*`; 5.3, 6.0: `Not Found`; 8.0, 9.1: empty |
+| 406 | missing or invalid parameter | either a specific `*Error: ...*` line, or the generic `*Error 406 Not Acceptable*` (5.0, 5.2), `Not acceptable` (5.3, 6.0), empty (8.0, 9.1) |
+
+Specific messages seen, the same on every version that has the command:
+`'name' parameter is required` (also `type`, `data`, `host`), `invalid record data`,
+`invalid record type`, `invalid TTL value`, `record name does not end with zone name`,
+`zone does not exist`, `zone is not primary`, `Record already exists`,
+`New record conflicts with existing records with same name`,
+`hostname not in any primary zone here`, `group name already exists`,
+`zone group N not found`, `Invalid 'id' parameter`.
+
+Things to know:
+
+- `addrecord` to an unknown zone is 406 `zone does not exist`, while `getzone` of an unknown
+  zone is 404.
+- 5.0 does not check zone data: `updatezone` with text that is not a zone file answers 200 and
+  creates the zone. 5.2 and later answer 406.
+- 5.0 appends the success line to two error answers
+  (`*Error: Record already exists*OK - Added A-record ...`) with status 406. The record is not
+  added; the status code is the thing to trust.
+- `suspendzone` and `resumezone` succeed when the zone is already in that state.
+
+## v2: how requests are sent
+
+v2 is the same on 8.0 and 9.1 for everything below unless a difference is named. Paths are
+written without the `/v2` prefix.
+
+- JSON in and out, except zone files, which are plain text both ways.
+- A change answers 204 with no body, or 200 with the zone's new serial number as a bare JSON
+  number (`2026120904`) when it changed zone data.
+- Errors are a status code and one line of plain text, never JSON.
+- Paths are not case sensitive, a trailing slash is accepted, and zone names are not case
+  sensitive and may end in a dot.
+- 9.1 compresses an answer when the request has `Accept-Encoding: gzip`; 8.0 does not.
+- Parameters of `updatehost` must be in the URL; a form body is not read.
+
+## v2: endpoints
+
+| Request | Does | Answer |
+|---|---|---|
+| `GET /statistics` | what v1 `status` returns | `{Sections:[{ID,Text,Items:[{ID,Text,Value,ValueText?}]}]}` |
+| `GET /options`, `PATCH /options` | reads every server option, changes the ones sent | object of about 100 keys, a few of them lists; 204 |
+| `GET /ipblock`, `PUT /ipblock` | IP blocking rules | `{AutoBlock:{...},Blocked:[],Trusted:[]}` |
+| `GET /plugins`, `PUT /plugins`, `GET /plugins/{id}/state` | plug-in instances | `{Instances:[]}` plus `First` on 8.0 or `LocalZones` on 9.1 |
+| `DELETE /cache` | clears the cache | 204 |
+| `GET /zonegroups`, `PUT /zonegroups` | reads or replaces the whole list of groups | `[{ID,Name}]` |
+| `GET /zones` | zone list; filters `type`, `group`, `suspended`, `account` | `[{Name,Type,IDN?,Suspended?}]` |
+| `GET /zones/{zone}` | zone settings | `{Type,Group?,PrimaryIP?,Suspended?,DefaultTTL?}` |
+| `PUT /zones/{zone}` | creates the zone or replaces its settings | 204 |
+| `DELETE /zones/{zone}` | removes the zone | 204 |
+| `GET /zones/{zone}/state` | serial, and refresh times for a secondary | `{Serial,Expired?,LastRefresh?,NextRefresh?}` |
+| `GET /zones/{zone}/records`, `PUT`, `PATCH` | reads, replaces or changes records | `[{Name,Type,TTL,Data,Comment?}]` |
+| `GET /zones/{zone}/masterfile`, `PUT` | reads or replaces the zone as a zone file | text |
+| `GET /zones/{zone}/versions` | stored versions | `[{Serial,TimeUTC,Current,Description}]` |
+| `POST /zones/{zone}/suspend`, `/resume` | suspends or resumes | 204 |
+| `GET /zones/{zone}/dnsseckeys`, `GET`, `PUT`, `DELETE .../{id}` | DNSSEC keys | `{ID,Type,Created,Algorithm,KeySize,KeyTag,Notes?}` |
+| `POST /zones/{zone}/dnssecsign?expire=days` | signs the zone | 204 |
+| `GET /zones/{zone}/dnssecds` | DS records for the parent zone; `digest=1`, `2` or `4` | `[{KeyTag,Algorithm,AlgorithmNumeric,DigestType,DigestTypeNumeric,Digest,MasterFileData}]` |
+| `POST /updatehost?name=&ip=&ttl=&comment=` | sets the addresses of a host | 204 |
+
+`records` and `masterfile` take `?version=serial` to read a stored version.
+
+## v2: things to know
+
+### Zones
+
+- `PUT /zones/{zone}` with `{}` creates a primary zone with a default SOA and NS made from the
+  server's name. `{"Type":"Secondary","PrimaryIP":"..."}` creates a secondary; without
+  `PrimaryIP` it is 400.
+- The same request on an existing zone replaces its settings: a setting left out goes back to
+  its default (`Suspended` left out resumes the zone), and sending another `Type` turns a
+  primary zone into a secondary.
+- `PUT .../masterfile` or `PUT .../records` on a zone that does not exist creates it.
+- `Type` is `Primary` in zone settings and `primary` in the zone list.
+- An unknown setting is ignored (204), and so is an unknown `type` filter on the list, which
+  then returns every zone.
+- **A zone name is not checked.** `PUT /zones/not a zone name!` answers 204 and creates a zone
+  called `notazonename!`.
+- `GET .../records` of a suspended zone answers 200 with an empty body, not `[]`.
+- An IDN zone has its Unicode form in `IDN` next to the `xn--` name.
+
+### Zone groups
+
+There is one request for everything: send the complete list. Every item needs `ID` and `Name`,
+and the client chooses the ID. A list that leaves out a group with zones is refused (400
+`Cannot delete zone group N because it contains one or more zones`), unlike v1
+`removezonegroup`, which removes the zones.
+
+### Records
+
+- `Name` is always the full name without a trailing dot (`www.example.com`); a trailing dot is
+  accepted. A relative name or `@` is refused: `Does not belong in zone`. This is the opposite
+  of v1, where names are relative.
+- `Type` must be upper case here; v1 accepts lower case.
+- `PATCH` takes a list of changes applied together: an item adds a record, and an item with
+  `"Remove":true` removes the records that match what it names (name; name and type; or name,
+  type and data). One bad item refuses the whole list, and the message names it:
+  `Failed to parse patch item 2: Failed to parse record data`.
+- Adding a record that exists is 400 `Patch item 1 conflicts with existing/previous record`;
+  removing one that does not exist succeeds.
+- There is no "replace" as in v1 `updaterecord`; it is a removal and an addition in one list.
+- Setting the serial number is done by replacing the SOA record.
+- `PUT .../records` without an SOA is 400 `Missing SOA record`.
+- A zone file whose serial is not higher than the stored one does not keep its serial. 8.0
+  uses the stored serial plus one, also when the file is identical to what is stored. 9.1
+  reused the stored serial and emptied the zone's version history, as the description of the
+  remaining version says.
+
+### Host update
+
+`ip` may hold several addresses separated by commas, IPv4 and IPv6 together. Without `ip`, or
+with an empty one, the host's addresses are removed. The v1 parameter names (`host`, `data`)
+are not understood: 400 `Host name is required`.
+
+### DNSSEC
+
+- The client chooses the key ID in the URL. `{}` is enough: the defaults are a ZSK,
+  `RSASHA256`, and only 512 bits, so a client should always send `KeySize`.
+- `Algorithm` is a name. The number (`8`) is refused, and so were `ECDSAP256SHA256` and
+  `ED25519` on both versions.
+- `PUT` on an ID that exists changes `Notes` and `NoSign` and nothing else: the type, the
+  algorithm and the size stay as they were, and the answer is still 200.
+- `dnssecsign` needs `expire`; without it: 400 `Invalid 'expire' value`.
+
+### Options
+
+`PATCH /options` answers 204 for an option name that does not exist. `HTTPAPI_Password` and
+`Remote_Password` come back in a reversible form; the fixtures have them blanked.
+
+### Errors
+
+| Status | When | Body |
+|---|---|---|
+| 401 | no or wrong credentials | empty |
+| 400 | anything wrong with the request | one line, such as `Error parsing JSON or data`, `Unknown zone group ID`, `No DNS records found`, `Cannot update records for secondary zone`, `Zone is secondary`, `Host name not in any primary zone` |
+| 404 | unknown zone | `Zone not found` |
+| 404 | unknown path | `URL path does not exist` |
+| 404 | unknown key | empty |
+| 404 | unknown version, unknown plug-in | `Zone version not found`, `Plug-in not found` |
+
+Unlike v1, an unknown zone and an unknown path can be told apart.
+
+## v1 and v2 side by side
+
+| | v1 | v2 |
+|---|---|---|
+| Record name | relative to the zone, or absolute with a trailing dot | always the full name |
+| Record type case | any | upper case |
+| Replace the records of a name and type | `updaterecord` | a removal and an addition in one `PATCH` |
+| Add a record that exists | 406 | 400 |
+| Remove a record that does not exist | 200 | 200 |
+| Zone group ids | chosen by the server | chosen by the client |
+| Remove a group that has zones | removes the zones too | refused |
+| Unknown zone | 404, like an unknown command | 404 `Zone not found` |
+| Bad parameter | 406 | 400 |
+| Host update parameters | `host`, `data` (one address) | `name`, `ip` (several addresses), `ttl` |
+| Suspend an already suspended zone | 200 | 204 |
+| DNSSEC, IP blocking, single options | no | yes |
+| Alias zones | 5.2 and 5.3 only | no |
+
+The `both-*` fixtures of 8.0 hold the same zone read through both APIs.
+
+## Requests that stop the server
+
+Each of these stopped the whole Simple DNS Plus service on the build named, DNS included, until
+it was restarted by hand. A client must never send them.
+
+| Build | Request |
+|---|---|
+| 5.3.104 | `OPTIONS /zonelist` |
+| 8.0.110 | `PUT /v2/zones/{name}/masterfile` with an empty body |
+| 9.1.117 | `POST /v2/updatehost` with an `ip` that is not an address |
+
+For the module this means: never send `OPTIONS`, never send an empty zone file, and check
+addresses before sending them.
