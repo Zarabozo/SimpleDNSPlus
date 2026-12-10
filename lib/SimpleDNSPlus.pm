@@ -362,6 +362,43 @@ warns, once for each object, and recommends stating C<server_version>.
 
 With C<server_version> given to L</new>, none of this is asked or assumed.
 
+=head2 Versions 5.0 and 5.2 authenticate the connection, not each request
+
+This is how those two versions of Simple DNS Plus behave with any client. It is not
+something this module does, and nothing in it can change it. It is written here because
+whoever puts such a server behind a proxy needs to know.
+
+Simple DNS Plus 5.0 and 5.2 check the user name and the password of a request, and once
+one request on a connection had the right ones, they answer every later request on that
+connection: without credentials, or with wrong ones. Versions 5.3 to 9.1 check every
+request.
+
+Straight between a client and the server that changes nothing, since the connection is the
+client's own. Behind a reverse proxy it does. A proxy that keeps its connections to the
+server open, and uses them again for whoever asks next, hands an authenticated connection
+to other clients. Apache does that unless told otherwise. With it in front of a 5.0 and of
+a 5.2, after a single authenticated request everybody was answered, with no password at
+all.
+
+If you run one of those versions behind a proxy, do one of these:
+
+=over
+
+=item *
+
+Have the proxy open a new connection to the server for each request. On Apache that is
+C<disablereuse=On> on the C<ProxyPass> line, which was tried and closes it.
+
+=item *
+
+Have the proxy itself decide who may reach the API.
+
+=item *
+
+Move to a later version of Simple DNS Plus.
+
+=back
+
 =head1 SUPPORT
 
 Report problems and ask for features at
