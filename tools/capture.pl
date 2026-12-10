@@ -118,11 +118,13 @@ sub capture_other_layout {
 
 # The one request the module sends to find out what it is talking to: every version answers
 # it with its product version in the Server header, and only those with the API v. 2 have
-# what it asks for. It is file 00 on every server, whatever else is recorded.
+# what it asks for. The second is what it asks when that header did not say, behind a proxy
+# that replaces it. They are file 00 on every server, whatever else is recorded.
 sub record_detection {
   my ($rec) = @_;
   $rec->begin_group('detect', 0);
-  $rec->request('what the module asks first', 'GET', '/v2/statistics');
+  $rec->request('what the module asks first',          'GET', '/v2/statistics');
+  $rec->request('what it asks when no header says it', 'GET', '/getconfig');
   return;
 }
 
