@@ -4,6 +4,7 @@
 /MYMETA.*
 /blib/
 /pm_to_blib
+/MANIFEST
 /MANIFEST.bak
 /SimpleDNSPlus-*
 
