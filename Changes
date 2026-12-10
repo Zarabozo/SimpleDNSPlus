@@ -1,4 +1,19 @@
 Revision history for SimpleDNSPlus
 
 {{NEXT}}
-    - Distribution structure only: the module does nothing yet.
+    - The first operations, which read the same on every server from 5.0 to
+      9.1: zones(), with its filters, and zone_groups().
+    - The module finds out the server's version and API with one request,
+      the first time it needs to know: server_version(), api() and
+      supports(). Both can be given to new() instead. Behind a proxy that
+      replaces the Server header, the version is read from the server's
+      configuration.
+    - request() sends anything the module has no method for yet, with Basic
+      or Digest authentication, whichever the server asks for.
+    - SimpleDNSPlus::ZoneFile and SimpleDNSPlus::Record read and write zone
+      files.
+    - Every error is an object of SimpleDNSPlus::Error or of one of its
+      subclasses: HTTP, Transport, Parse, Invalid and Unsupported.
+    - The documentation describes how Simple DNS Plus 5.0 and 5.2
+      authenticate a connection and not each request, and what that means
+      behind a reverse proxy.
