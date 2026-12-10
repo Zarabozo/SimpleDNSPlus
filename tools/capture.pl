@@ -35,7 +35,7 @@ exit main();
 sub main {
   my %option = (out => "$Bin/../t/fixtures/capture", target => [], only => 'all');
   GetOptions(\%option, 'target=s@', 'out=s', 'only=s', 'recover=i', 'verbose!')
-    or die "Usage: $0 --target NAME=URL [--target ...] [--out DIR] [--only v1|v2|layout]"
+    or die "Usage: $0 --target NAME=URL [--target ...] [--out DIR] [--only v1|v2|layout|detect]"
     . " [--recover SECONDS] [--verbose]\n";
   die "Give at least one --target NAME=URL\n" if !@{ $option{target} };
   my $user = $ENV{SDNSPLUS_TEST_USER} // die "Set SDNSPLUS_TEST_USER\n";
@@ -70,6 +70,7 @@ sub capture_server {
     defined $prefix ? "under $prefix" : 'no';
 
   my $done = eval {
+    record_detection($rec)         if $only            =~ /\A(?:all|detect)\z/;
     Capture::ScenarioV1::run($rec) if $has_v1 && $only =~ /\A(?:all|v1)\z/;
     if (defined $prefix) {
       Capture::ScenarioV2::run($rec, $prefix) if $only =~ /\A(?:all|v2)\z/;
@@ -112,6 +113,16 @@ sub capture_other_layout {
   Capture::ScenarioV2::record_layout($rec, 'layout-restored');
   $rec->end_group;
   die $error if !$done;    ## no critic (ErrorHandling::RequireCarping) - passing an error on
+  return;
+}
+
+# The one request the module sends to find out what it is talking to: every version answers
+# it with its product version in the Server header, and only those with the API v. 2 have
+# what it asks for. It is file 00 on every server, whatever else is recorded.
+sub record_detection {
+  my ($rec) = @_;
+  $rec->begin_group('detect', 0);
+  $rec->request('what the module asks first', 'GET', '/v2/statistics');
   return;
 }
 

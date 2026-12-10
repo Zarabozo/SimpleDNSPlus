@@ -1,0 +1,21 @@
+{
+   "exchanges" : [
+      {
+         "label" : "what the module asks first",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "detect",
+   "server" : "6.0"
+}

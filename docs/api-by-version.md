@@ -29,6 +29,13 @@ disagree, this document follows the server.
   on (the default on 8.0), v1 is at the root and v2 is under `/v2`. When it is off (the default
   on 9.1), v2 is at the root and v1 is gone. **v2 answers under `/v2` in both cases**, so a
   client that always uses `/v2` never has to care. `GET /zonelist` tells whether v1 is there.
+- **`GET /v2/statistics`, one request that tells both.** 5.0 to 6.0 answer 404, and that 404
+  has the `Server` header. 8.0 and 9.1 answer 200 with the statistics, whichever way
+  `HTTPAPI_EnableV1` is set. So the status says whether the server has v2 and the header says
+  which version it is. This is the request the module sends when it has to find out, recorded
+  in `00-detect.json`. The answer itself does not hold the version, on any server.
+- **Behind a reverse proxy** the `Server` header is the proxy's (nginx and Apache both replace
+  it), so the version cannot be read. The status of `GET /v2/statistics` still tells the API.
 - **Content type.** 5.0 and 5.2 write `charset=utf-8`; the http.sys versions write
   `charset=UTF-8`.
 
