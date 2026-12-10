@@ -15,7 +15,7 @@ our $VERSION = '0.001';
 sub new {
   my ($class, %fields) = @_;
   my $self = bless {%fields}, $class;
-  $self->{message} //= $self->_default_message;
+  $self->{message} = $self->_default_message if !defined $self->{message};
   @{$self}{qw(file line)} = _calling_code() if !defined $self->{file};
   return $self;
 }
