@@ -14,6 +14,21 @@
             },
             "status" : 404
          }
+      },
+      {
+         "label" : "what it asks when no header says it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getconfig"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
       }
    ],
    "group" : "detect",

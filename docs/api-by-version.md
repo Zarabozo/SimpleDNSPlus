@@ -34,8 +34,16 @@ disagree, this document follows the server.
   `HTTPAPI_EnableV1` is set. So the status says whether the server has v2 and the header says
   which version it is. This is the request the module sends when it has to find out, recorded
   in `00-detect.json`. The answer itself does not hold the version, on any server.
-- **Behind a reverse proxy** the `Server` header is the proxy's (nginx and Apache both replace
-  it), so the version cannot be read. The status of `GET /v2/statistics` still tells the API.
+- **`GET /getconfig`, the version in a body.** The configuration that v1 gives starts with
+  `<config Version="6.0.120.0" ...>` on 5.2, 5.3, 6.0 and 8.0. 5.0 does not have the command,
+  and neither does the v1 of 9.1; both answer 404, and so does 8.0 with its v1 switched off.
+  Nothing in v2 says the version. The module asks for it when the `Server` header does not
+  say the version, and the answers are in `00-detect.json` too.
+- **Behind a reverse proxy** it depends on the proxy. Apache 2.4 (`ProxyPass`) hands on the
+  `Server` header of the server behind it, tried here with 5.0 and 6.0. nginx does not: its
+  documentation says `proxy_pass` drops `Server` and `Date` from the answer and writes its own,
+  unless `proxy_pass_header Server;` is set. Neither copies the original value into another
+  header. Where the header is lost, the status of `GET /v2/statistics` still tells the API.
 - **Content type.** 5.0 and 5.2 write `charset=utf-8`; the http.sys versions write
   `charset=UTF-8`.
 
@@ -53,6 +61,13 @@ in the fixtures, which were all recorded with Basic authentication.
   `qop=auth`, which LWP and `curl` both answer correctly. Digest on 5.3 and 6.0, and Integrated
   on any version, were not tried.
 - The user name is checked on every version, not only the password.
+- **5.0 and 5.2 authenticate the connection, not the request.** After one request with the
+  right credentials, every later request on the same connection is answered, with no
+  credentials or with wrong ones. 5.3 to 9.1 check each request. It matters behind a reverse
+  proxy that keeps its connections to the server open and shares them between clients, as
+  Apache does by default: after one authenticated request through it, 5.0 and 5.2 answered
+  everybody. Such a proxy needs connection reuse turned off (`disablereuse=On` on Apache's
+  `ProxyPass`) or its own access control.
 - Changing `HTTPAPI_Auth` with `PATCH /options` takes effect at once: the server restarts its
   HTTP listener and **the request that made the change gets no answer**, only a dropped
   connection. The change is made all the same.

@@ -38,14 +38,16 @@ sub servers {
 }
 
 # server => a name from servers(); group => only the recording groups whose name this
-# matches, a text for one group or a pattern for several.
+# matches, a text for one group or a pattern for several; behind => the Server header of a
+# proxy, which then replaces the server's own on every answer, as nginx does.
 sub new {
   my ($class, %args) = @_;
   my $server = $args{server} // croak 'Which server to replay?';
   my $dir    = "$FIXTURES/$server";
   croak "Nothing is recorded for a server '$server'" if !-d $dir;
 
-  my $self = bless { server => $server, dir => $dir, position => -1 }, $class;
+  my $self = bless { server => $server, dir => $dir, position => -1, behind => $args{behind} },
+    $class;
   $self->{exchanges}  = [map { _exchanges_of($_, $args{group}) } sort glob "$dir/[0-9]*.json"];
   $self->{requests}   = [];
   $self->{unanswered} = [];
@@ -152,6 +154,7 @@ sub _response {
   my $status   = $recorded->{status};
   my $response = HTTP::Response->new($status, status_message($status));
   $response->header(%{ $recorded->{headers} }) if $recorded->{headers};
+  $response->header(Server => $self->{behind}) if defined $self->{behind};
   $response->content($self->body_bytes($exchange));
   return $response;
 }

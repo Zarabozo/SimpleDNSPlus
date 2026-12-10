@@ -51,6 +51,33 @@ sub knows_what_it_is {
   return $number;
 }
 
+# The same server as it looks behind a proxy that replaces the Server header: the answers are
+# its own, with that header changed as they arrive.
+sub knows_it_without_the_header {
+  my ($server, $version) = @_;
+  my $dns = Local::Live->client($server);
+  $dns->user_agent->add_handler(
+    response_done => sub { $_[0]->header(Server => 'nginx/1.27.0'); return });
+  my $has_configuration = $dns->request(GET => '/getconfig', any_status => 1)->is_success;
+
+  my @warnings;
+  local $SIG{__WARN__} = sub { push @warnings, @_ };
+  if ($has_configuration) {
+    is($dns->server_version, $version, 'without the header, the configuration says the version');
+    is(scalar @warnings,     0,        'and nothing is assumed');
+    return;
+  }
+  is($dns->server_version, undef, 'without the header, and with no configuration, nothing does');
+  if ($dns->api eq 'v2') {
+    ok($dns->supports('zone_groups'), 'which changes nothing with the API v. 2');
+    is(scalar @warnings, 0, 'and nothing is assumed');
+    return;
+  }
+  is($dns->supports('zone_groups'), 0, 'it is taken for 5.0');
+  like($warnings[0], qr/it is taken for 5[.]0/, 'with a warning');
+  return;
+}
+
 sub lists_a_zone {
   my ($dns, $can_suspend) = @_;
   my $expected = { Name => $ZONE, Type => 'primary', Suspended => 0 };
@@ -110,6 +137,7 @@ sub check_server {
   my $dns        = Local::Live->client($server);
   my $number     = knows_what_it_is($server, $dns);
   my $has_groups = $number >= $FIRST_WITH_GROUPS;
+  knows_it_without_the_header($server, $dns->server_version);
 
   Local::Live->remove_zone($dns, $ZONE);
   Local::Live->create_zone($dns, $ZONE);

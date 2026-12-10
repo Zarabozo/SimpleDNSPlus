@@ -160,6 +160,14 @@ with the API v. 2 know. From then on it uses the API v. 2 where the server has i
 API v. 1 where it does not. See L</server_version> and L</api>, and the arguments of L</new>
 that state either one in advance.
 
+A server before 8.0 answers that request with C<404 Not Found>, because it has no API
+v. 2. That is the answer the module expects from it, and nothing is wrong when the server's
+log shows it. With C<server_version> given to L</new> the request is never made.
+
+The version is in the C<Server> header of the answer. Where something between the module
+and the server has replaced that header, there is a second way to find out: see
+L</BEHIND A REVERSE PROXY>.
+
 Most of the operations are still to come. What each server version does is described in
 F<docs/api-by-version.md> in the repository.
 
@@ -192,8 +200,9 @@ How many seconds to wait for an answer. 60 when not given.
 =item server_version
 
 The version of the server, such as C<8.0> or C<6.0.120.0>, when the module should go by
-that and not ask. It is needed when something between the module and the server, a reverse
-proxy for one, replaces the C<Server> header of the answers, which is where the version is.
+that and not ask. It is the sure way when something between the module and the server, a
+reverse proxy for one, replaces the C<Server> header of the answers, which is where the
+version is: see L</BEHIND A REVERSE PROXY>.
 
 =item api
 
@@ -213,9 +222,9 @@ An C<https> address needs L<LWP::Protocol::https> installed.
 The version of Simple DNS Plus on the server, as the server writes it: four numbers up to
 8.0, three in 9.1. With C<server_version> given to L</new>, it is that one.
 
-It is C<undef> when the server's answers do not say, as behind a proxy that replaces their
-C<Server> header. Operations that every version of an API has still work then; one that
-depends on the version dies with a L<SimpleDNSPlus::Error::Unsupported> that says so.
+It is C<undef> when the server does not say, which can only happen where something has
+replaced the C<Server> header of its answers. L</BEHIND A REVERSE PROXY> describes what the
+module does then.
 
 =head2 api
 
@@ -321,6 +330,74 @@ Simple DNS Plus 5.2 and later. Version 5.3 writes the names in lower case.
 Every error is an object of L<SimpleDNSPlus::Error> or of one of its subclasses, thrown
 with C<die>. Uncaught, it reads as a normal Perl error, at the line of your code that made
 the call.
+
+=head1 BEHIND A REVERSE PROXY
+
+=head2 The version of the server
+
+A server says its version in the C<Server> header of its answers, and that is where the
+module reads it. Some proxies hand that header on, as Apache does. Others replace it with
+their own, as nginx does unless its configuration has C<proxy_pass_header Server;>.
+
+When the header does not say, the module asks once for the server's configuration,
+C<GET /getconfig>, which says the version on 5.2 to 8.0. Some servers say it in neither
+place:
+
+=over
+
+=item A server with the API v. 2: 9.1, and 8.0 with its API v. 1 switched off
+
+L</server_version> is C<undef>. The module knows it is 8.0 at least, which is enough for
+everything those servers have in common. An operation that needs to know more dies with a
+L<SimpleDNSPlus::Error::Unsupported> that says to state C<server_version>.
+
+=item A server with neither the API v. 2 nor that configuration
+
+That is how 5.0 answers, and the module takes the server for 5.0: what came with later
+versions is a L<SimpleDNSPlus::Error::Unsupported>. L</server_version> stays C<undef>,
+because it was not read anywhere. The first time the module goes by that assumption it
+warns, once for each object, and recommends stating C<server_version>.
+
+=back
+
+With C<server_version> given to L</new>, none of this is asked or assumed.
+
+=head2 Versions 5.0 and 5.2 authenticate the connection, not each request
+
+This is how those two versions of Simple DNS Plus behave with any client. It is not
+something this module does, and nothing in it can change it. It is written here because
+whoever puts such a server behind a proxy needs to know.
+
+Simple DNS Plus 5.0 and 5.2 check the user name and the password of a request, and once
+one request on a connection had the right ones, they answer every later request on that
+connection: without credentials, or with wrong ones. Versions 5.3 to 9.1 check every
+request.
+
+Straight between a client and the server that changes nothing, since the connection is the
+client's own. Behind a reverse proxy it does. A proxy that keeps its connections to the
+server open, and uses them again for whoever asks next, hands an authenticated connection
+to other clients. Apache does that unless told otherwise. With it in front of a 5.0 and of
+a 5.2, after a single authenticated request everybody was answered, with no password at
+all.
+
+If you run one of those versions behind a proxy, do one of these:
+
+=over
+
+=item *
+
+Have the proxy open a new connection to the server for each request. On Apache that is
+C<disablereuse=On> on the C<ProxyPass> line, which was tried and closes it.
+
+=item *
+
+Have the proxy itself decide who may reach the API.
+
+=item *
+
+Move to a later version of Simple DNS Plus.
+
+=back
 
 =head1 SUPPORT
 
