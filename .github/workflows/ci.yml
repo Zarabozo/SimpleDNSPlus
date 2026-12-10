@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Perl ${{ matrix.perl }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        perl: ['5.14', '5.16', '5.18', '5.20', '5.22', '5.24', '5.26', '5.28', '5.30', '5.32', '5.34', '5.36', '5.38', '5.40', '5']
+        include:
+          - os: macos-latest
+            perl: '5'
+          - os: windows-latest
+            perl: '5'
+    defaults:
+      run:
+        # On Windows, bash steps run the system Perl instead of the one set up below.
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shogo82148/actions-setup-perl@3b59bd33efdae98406a9bc4b75a4aa041e11993a # v1.44.4
+        with:
+          perl-version: ${{ matrix.perl }}
+      - run: perl -V
+      # Old Perls ship an older MakeMaker. CPAN clients get the newer one from META
+      # configure_requires, but a git checkout has no META file.
+      - run: cpanm --notest ExtUtils::MakeMaker
+      - run: perl Makefile.PL
+      - run: cpanm --installdeps --notest .
+      - name: Run the tests with the platform's make
+        run: |
+          perl -MConfig -e 'exit(system($Config{make}, q{test}) == 0 ? 0 : 1)'
+
+  author:
+    name: Author tests and distribution check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shogo82148/actions-setup-perl@3b59bd33efdae98406a9bc4b75a4aa041e11993a # v1.44.4
+        with:
+          perl-version: '5'
+      # perltidy output changes between releases, so this matches Makefile.PL exactly.
+      - run: cpanm --notest Perl::Tidy@20260826 Perl::Critic Test::Pod Test::Pod::Coverage Module::CPANTS::Analyse
+      - run: perl Makefile.PL
+      - run: cpanm --installdeps --notest .
+      - run: prove -lr xt/author
+      - run: make manifest
+      - run: make distcheck
+      - run: make disttest
+      # Changes says {{NEXT}} between releases, which make dist refuses, so the tarball for
+      # the Kwalitee check is built from a copy with the entry dated.
+      - name: Build a distribution and check its Kwalitee
+        run: |
+          perl -Ilib -MSimpleDNSPlus -pi -e 's/^\{\{NEXT\}\}$/$SimpleDNSPlus::VERSION  2000-01-01/' Changes
+          make dist
+          git checkout Changes
+          prove -l xt/dist
