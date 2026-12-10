@@ -1,0 +1,5 @@
+# Keep LF on every platform so tidy checks give the same answer on Windows.
+* text=auto eol=lf
+
+# Captured answers keep the bytes the server sent, CRLF included.
+t/fixtures/capture/** -text
