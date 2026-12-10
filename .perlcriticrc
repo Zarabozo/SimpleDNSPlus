@@ -13,3 +13,7 @@ short_subroutine_statements = 1
 # Each error class answers this for the base class, which is the one that calls it.
 [Subroutines::ProhibitUnusedPrivateSubroutines]
 allow = _default_message
+
+# The default list without "record", which is the DNS word here and can mean nothing else.
+[NamingConventions::ProhibitAmbiguousNames]
+forbid = abstract bases close contract last left no right second set

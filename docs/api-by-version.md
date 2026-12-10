@@ -345,6 +345,8 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
   removing one that does not exist succeeds.
 - There is no "replace" as in v1 `updaterecord`; it is a removal and an addition in one list.
 - Setting the serial number is done by replacing the SOA record.
+- 9.1 keeps a comment on the SOA record and returns it in `records`, but does not write it in
+  the zone file. 8.0 keeps no comment on the SOA at all.
 - `PUT .../records` without an SOA is 400 `Missing SOA record`.
 - A zone file whose serial is not higher than the stored one does not keep its serial. 8.0
   uses the stored serial plus one, also when the file is identical to what is stored. 9.1
