@@ -20,6 +20,7 @@ WriteMakefile(
     'Test::More'     => '0.98',
   },
   PREREQ_PM => {
+    'Carp'           => '0',
     'Encode'         => '0',
     'HTTP::Request'  => '0',
     'HTTP::Status'   => '0',

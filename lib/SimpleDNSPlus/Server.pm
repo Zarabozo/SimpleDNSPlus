@@ -4,11 +4,17 @@ use 5.014;
 use strict;
 use warnings;
 
+use Carp ();
+
 use SimpleDNSPlus::Error::Invalid;
 use SimpleDNSPlus::Error::Unsupported;
 
 our $VERSION = '0.001';
 
+# A warning from here is about the line that called SimpleDNSPlus, not about its insides.
+our @CARP_NOT = ('SimpleDNSPlus');
+
+my $FIRST_VERSION = '5.0';
 my $FIRST_WITH_V2 = '8.0';
 my $NOT_FOUND     = 404;
 my %IS_API        = (v1 => 1, v2 => 1);
@@ -18,6 +24,12 @@ my %IS_API        = (v1 => 1, v2 => 1);
 # both things the module needs to know. See "Telling the versions apart" in
 # docs/api-by-version.md.
 my $PROBE_PATH = '/v2/statistics';
+
+# The other place a server says its version: the configuration that the API v. 1 gives, from
+# 5.2 to 8.0. Only its first tag is read, so that whatever else answers at this address, a
+# page of a proxy for one, is simply a configuration that does not say.
+my $CONFIGURATION_PATH    = '/getconfig';
+my $CONFIGURATION_VERSION = qr{<config \s [^>]*? \b Version="(\d+(?:[.]\d+)+)"}msx;
 
 sub new {
   my ($class, %args)    = @_;
@@ -30,7 +42,7 @@ sub new {
 
 sub version {
   my ($self) = @_;
-  return $self->{stated_version} // $self->_probe->{version};
+  return $self->{stated_version} // $self->_probe->{version} // $self->_configuration->{version};
 }
 
 sub api {
@@ -46,8 +58,17 @@ sub api {
 sub at_least {
   my ($self, $wanted) = @_;
   my $version = $self->version;
-  $self->_refuse_unknown_version if !defined $version;
-  return _compared($version, $wanted) >= 0;
+  return _compared($version, $wanted) >= 0 if defined $version;
+
+  # Not told. What the server did answer still says something: one with the API v. 2 is
+  # 8.0 at least, and any is 5.0 at least.
+  my $has_v2 = $self->_probe->{has_v2};
+  return 1 if _compared($has_v2 ? $FIRST_WITH_V2 : $FIRST_VERSION, $wanted) >= 0;
+  $self->_refuse_unknown_version if $has_v2 || $self->_configuration->{is_there};
+
+  # Neither the API v. 2 nor a configuration to read: that is how 5.0 answers.
+  $self->_warn_of_assumed_version;
+  return 0;
 }
 
 # Asked once, and only when something is needed that was not stated.
@@ -61,6 +82,19 @@ sub _probe {
   my $software = $response->header('Server') // q{};
   my ($version) = $software =~ m{\bSimple-DNS-Plus/(\d+(?:[.]\d+)+)};
   return $self->{probe} = { has_v2 => $response->is_success, version => $version };
+}
+
+# Asked once, and only when the Server header did not say the version: something between
+# the module and the server has replaced it, as nginx does.
+sub _configuration {
+  my ($self) = @_;
+  return $self->{configuration} if $self->{configuration};
+  my $transport = $self->{transport};
+  my $response  = $transport->request(GET => $CONFIGURATION_PATH, any_status => 1);
+  $transport->throw_for($response) if !$response->is_success && $response->status != $NOT_FOUND;
+
+  my ($version) = $response->is_success ? $response->bytes =~ $CONFIGURATION_VERSION : ();
+  return $self->{configuration} = { is_there => $response->is_success, version => $version };
 }
 
 # -1, 0 or 1, comparing number by number. A version with fewer numbers is not older for
@@ -82,6 +116,15 @@ sub _refuse_unknown_version {
   return SimpleDNSPlus::Error::Unsupported->throw(message =>
         "The answers from $url do not say which version of Simple DNS Plus it is, as they do"
       . q{ unless something in between removes the 'Server' header: say it with 'server_version'});
+}
+
+sub _warn_of_assumed_version {
+  my ($self) = @_;
+  return if $self->{has_warned}++;
+  my $url = $self->{transport}->url;
+  return Carp::carp("$url does not say which version of Simple DNS Plus it is, in the 'Server'"
+      . " header of its answers or with 'getconfig': it is taken for $FIRST_VERSION, the one that"
+      . q{ answers like that. Say which it is with 'server_version'});
 }
 
 sub _refuse {
@@ -120,6 +163,11 @@ C<GET /v2/statistics>, made once. Every version answers it with its product vers
 C<Server> header, and only the versions that have the API v. 2 know what it asks for.
 Whatever was stated in L</new> is not asked.
 
+Where that header does not say the version, because a proxy has put its own there, a
+second request is made when the version is needed: C<GET /getconfig>, the configuration
+that the API v. 1 gives, which says it on 5.2 to 8.0.
+L<SimpleDNSPlus/BEHIND A REVERSE PROXY> describes what follows from each answer.
+
 =head1 METHODS
 
 =head2 new
@@ -148,8 +196,9 @@ Dies with a L<SimpleDNSPlus::Error::Invalid> if C<api> or C<version> is not one 
 =head2 version
 
 The version of the server as it writes it, C<8.0.110.0> or C<9.1.117>, or the one that was
-stated. It is C<undef> when the server's answers do not say, which happens when a proxy
-stands in between and puts its own C<Server> header on them.
+stated. It is C<undef> when the server says it neither in the C<Server> header of its
+answers nor in its configuration. That takes a proxy in between that puts its own header
+on them, and a server that is 5.0, or 9.1, or 8.0 with its API v. 1 switched off.
 
 =head2 api
 
@@ -163,7 +212,27 @@ C<v1> or C<v2>: the API to use. It is v. 2 on a server that has it, which is eve
 True when the server's version is that one or a later one. Only the numbers given are
 compared: C<8.0.110.0> is at least C<8.0>.
 
-Dies with a L<SimpleDNSPlus::Error::Unsupported> when the version is not known.
+When the version is not known, what the server did answer still decides what it can:
+
+=over
+
+=item *
+
+A server with the API v. 2 is at least 8.0. For anything later it dies with a
+L<SimpleDNSPlus::Error::Unsupported> that says to state the version.
+
+=item *
+
+A server with neither the API v. 2 nor a configuration to read is taken for 5.0, which is
+the version that answers like that: it is at least 5.0 and nothing later. Going by that
+assumption gives a warning, once, that recommends stating the version.
+
+=item *
+
+A server without the API v. 2 whose configuration is there but does not say the version is
+at least 5.0, and for anything later it dies in the same way.
+
+=back
 
 =head1 SEE ALSO
 

@@ -36,7 +36,9 @@ disagree, this document follows the server.
   in `00-detect.json`. The answer itself does not hold the version, on any server.
 - **`GET /getconfig`, the version in a body.** The configuration that v1 gives starts with
   `<config Version="6.0.120.0" ...>` on 5.2, 5.3, 6.0 and 8.0. 5.0 does not have the command,
-  and neither does the v1 of 9.1; both answer 404. Nothing in v2 says the version.
+  and neither does the v1 of 9.1; both answer 404, and so does 8.0 with its v1 switched off.
+  Nothing in v2 says the version. The module asks for it when the `Server` header does not
+  say the version, and the answers are in `00-detect.json` too.
 - **Behind a reverse proxy** it depends on the proxy. Apache 2.4 (`ProxyPass`) hands on the
   `Server` header of the server behind it, tried here with 5.0 and 6.0. nginx does not: its
   documentation says `proxy_pass` drops `Server` and `Date` from the answer and writes its own,
