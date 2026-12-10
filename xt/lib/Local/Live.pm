@@ -56,6 +56,33 @@ sub apis {
     map { $_ => $dns->request(GET => $paths{$_}, any_status => 1)->is_success } sort keys %paths;
 }
 
+# Makes a small primary zone, in the way of the API the client is using.
+sub create_zone {
+  my ($class, $dns, $zone) = @_;
+  my @lines = (
+    '$TTL 3600', "\@\tIN\tSOA\tns1.$zone. hostmaster.$zone. ( 2026010101 7200 900 1209600 3600 )",
+    "\@\tIN\tNS\tns1.$zone.", "ns1\tIN\tA\t192.0.2.1",
+  );
+  my $file = join q{}, map { "$_\r\n" } @lines;
+  return $dns->request(POST => '/updatezone', form => { zone => $zone, data => $file })
+    if $dns->api eq 'v1';
+  return $dns->request(PUT => ['v2', 'zones', $zone, 'masterfile'], text => $file);
+}
+
+# Whether or not it is there.
+sub remove_zone {
+  my ($class, $dns, $zone) = @_;
+  return $dns->request(GET => '/removezone', query => { zone => $zone }, any_status => 1)
+    if $dns->api eq 'v1';
+  return $dns->request(DELETE => ['v2', 'zones', $zone], any_status => 1);
+}
+
+sub suspend_zone {
+  my ($class, $dns, $zone) = @_;
+  return $dns->request(GET  => '/suspendzone', query => { zone => $zone }) if $dns->api eq 'v1';
+  return $dns->request(POST => ['v2', 'zones', $zone, 'suspend']);
+}
+
 # Starts a list of how the client authenticates each request it sends from now on: 'none',
 # 'Basic' or 'Digest'. The list grows as the client is used.
 sub authentication_log {
