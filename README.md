@@ -42,6 +42,41 @@ prove -lr xt/author
 `xt/dist` measures the Kwalitee of a built distribution and needs Module::CPANTS::Analyse; it
 skips when there is no tarball in the directory.
 
+### Coverage
+
+`tools/coverage.pl` needs Devel::Cover. It prints how much of each module the tests in `t`
+run, and fails when the statements, branches, conditions or subroutines that were run are
+less than `--min`, or when no test loads a module:
+
+```
+perl tools/coverage.pl --min 100
+```
+
+### Tests without a server
+
+The tests in `t` never open a connection. `t/fixtures/capture` holds what real servers of
+every supported version answered to some two thousand requests, recorded by
+`tools/capture.pl`, and `t/lib/Local/Replay.pm` gives a test a client that gets those answers
+back.
+
+### Tests against real servers
+
+`xt/live` sends real requests, and is skipped unless the environment says where to:
+
+| Variable | Value |
+|---|---|
+| `SDNSPLUS_TEST_SERVERS` | A `name=url` for each server, with spaces between them: `5.0=http://192.0.2.10:8053 9.1=http://192.0.2.11:8053` |
+| `SDNSPLUS_TEST_USER` | The user name of the HTTP API, the same on every server |
+| `SDNSPLUS_TEST_PASS` | Its password |
+| `SDNSPLUS_TEST_SWITCH_AUTH` | Optional. When true, servers with the v2 API are switched to Digest authentication and back to Basic |
+
+```
+prove -lr xt/live
+```
+
+These tests create and delete zones under `sdnsplus-live.test`, so run them only against
+servers where that does no harm.
+
 ## License
 
 This software is copyright (c) 2026 by Francisco Zarabozo.

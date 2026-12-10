@@ -12,6 +12,7 @@ WriteMakefile(
   MIN_PERL_VERSION   => '5.014',
   CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '6.64' },
   TEST_REQUIRES      => {
+    'Carp'           => '0',
     'Digest::MD5'    => '0',
     'File::Find'     => '0',
     'HTTP::Response' => '0',
@@ -42,6 +43,7 @@ WriteMakefile(
     prereqs        => {
       develop => {
         requires => {
+          'Devel::Cover'            => '0',
           'Module::CPANTS::Analyse' => '1.00',
           'Perl::Critic'            => '0',
           'Perl::Tidy'              => '20260826',

@@ -54,10 +54,12 @@ jobs:
         with:
           perl-version: '5'
       # perltidy output changes between releases, so this matches Makefile.PL exactly.
-      - run: cpanm --notest Perl::Tidy@20260826 Perl::Critic Test::Pod Test::Pod::Coverage Module::CPANTS::Analyse
+      - run: cpanm --notest Perl::Tidy@20260826 Perl::Critic Test::Pod Test::Pod::Coverage Module::CPANTS::Analyse Devel::Cover
       - run: perl Makefile.PL
       - run: cpanm --installdeps --notest .
       - run: prove -lr xt/author
+      - name: Check that the tests run all of the code
+        run: perl tools/coverage.pl --min 100
       - run: make manifest
       - run: make distcheck
       - run: make disttest
