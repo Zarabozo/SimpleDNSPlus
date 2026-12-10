@@ -20,6 +20,7 @@ disagree, this document follows the server.
   `Simple-DNS-Plus/5.2.129.0`, and from 5.3 on `Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0`.
   5.0 to 5.3 send it on every answer, including a 401. From 6.0 on it is only on answers to
   authenticated requests; a 401 carries just `Microsoft-HTTPAPI/2.0`.
+  9.1 writes its version with three numbers: `Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0`.
 - **`GET /`.** 5.0 to 6.0 answer 200 with an HTML page. 8.0 and 9.1 answer 301 to
   `/index.html`, and that redirect has no product version.
 - **`GET /swagger.json`.** 404 up to 5.3. From 6.0 on it is the definition of whichever API is
@@ -31,6 +32,38 @@ disagree, this document follows the server.
 - **Content type.** 5.0 and 5.2 write `charset=utf-8`; the http.sys versions write
   `charset=UTF-8`.
 
+## Authentication
+
+These statements were checked by hand with the module's transport and with `curl`, and are not
+in the fixtures, which were all recorded with Basic authentication.
+
+- 5.0 and 5.2 have Basic authentication and nothing else. From 5.3 on the server has an option
+  for it: none, Basic, Digest, or Integrated (NTLM or Kerberos). On 8.0 and 9.1 that option is
+  `HTTPAPI_Auth`, where 1 is Basic and 2 is Digest.
+- The Basic challenge is `Basic realm="Simple DNS Plus"` on every version.
+- The Digest challenge of 8.0 and 9.1 is `Digest realm="Simple DNS Plus",
+  domain="http://host:8053//", qop="auth", nonce="...", opaque="12345678"`: plain MD5 with
+  `qop=auth`, which LWP and `curl` both answer correctly. Digest on 5.3 and 6.0, and Integrated
+  on any version, were not tried.
+- The user name is checked on every version, not only the password.
+- Changing `HTTPAPI_Auth` with `PATCH /options` takes effect at once: the server restarts its
+  HTTP listener and **the request that made the change gets no answer**, only a dropped
+  connection. The change is made all the same.
+
+## Text outside ASCII
+
+Also checked by hand, with a TXT record and a comment holding `ñ` and `€`.
+
+- Every version reads requests as UTF-8: URL parameters, forms, JSON and plain-text bodies. A
+  byte that is not valid UTF-8 (Latin-1, for example) is not understood; 6.0 stores U+FFFD for
+  it.
+- **Record data keeps ASCII only.** Any other character is stored as `?`, one per character,
+  on every version and by every way of writing a record: a zone file, `addrecord`, and
+  `PATCH .../records` in v2. The request still answers 200.
+- Comments: 5.0 to 5.3 store `?` there too. From 6.0 on a comment keeps its text, in a zone
+  file and in the `Comment` of a v2 record.
+- Answers are UTF-8, as their `Content-Type` says.
+
 ## v1: how commands are sent
 
 A command is the path (`/zonelist`, `/addrecord`) and its parameters. For every command tried,
@@ -40,6 +73,8 @@ on every version:
 - POST with a form body works, as does POST with the parameters in the URL, and POST with some
   parameters in the URL and the rest in the form.
 - POST with no body works for commands without parameters.
+  From 5.3 on it must carry `Content-Length: 0`: http.sys answers 411 (Length Required) to a POST
+  without a length. 5.0 and 5.2 accept it either way.
 - The command name is not case sensitive (`/ZONELIST` works).
 - `/zonelist/` (trailing slash) is 404 on 5.0 and 5.2 and works from 5.3 on.
 - Zone names are not case sensitive, and a trailing dot is accepted.
@@ -242,6 +277,7 @@ written without the `/v2` prefix.
   sensitive and may end in a dot.
 - 9.1 compresses an answer when the request has `Accept-Encoding: gzip`; 8.0 does not.
 - Parameters of `updatehost` must be in the URL; a form body is not read.
+- A POST, PUT or PATCH without a body must carry `Content-Length: 0`, or the answer is 411.
 
 ## v2: endpoints
 
