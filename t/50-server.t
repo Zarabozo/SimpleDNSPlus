@@ -220,16 +220,18 @@ subtest 'a server that says its version nowhere, and has neither API v. 2 nor ge
   my $line     = __LINE__ + 1;
   my @warnings = warnings_of(sub { $supported = $dns->supports('zone_groups') });
   is($supported, 0, 'it is taken for 5.0, which has no zone groups');
+
+  # Carp ends its messages with a period from 1.25 on, and Perl 5.14 comes with 1.20.
+  my ($said, $where) = ($warnings[0] // q{}) =~ /\A(.*) at (.*?)[.]?\n\z/ms;
   is(
-    $warnings[0],
+    $said,
     q{http://dns.example.net:8053 does not say which version of Simple DNS Plus it is, in the}
       . q{ 'Server' header of its answers or with 'getconfig': it is taken for 5.0, the one that}
-      . q{ answers like that. Say which it is with 'server_version' at }
-      . __FILE__
-      . " line $line.\n",
-    'with a warning that says what to do, about the line that asked'
+      . q{ answers like that. Say which it is with 'server_version'},
+    'with a warning that says what to do'
   );
-  is(scalar @warnings, 1, 'one warning');
+  is($where,           __FILE__ . " line $line", 'about the line that asked');
+  is(scalar @warnings, 1,                        'one warning');
 
   my $error;
   @warnings = warnings_of(
