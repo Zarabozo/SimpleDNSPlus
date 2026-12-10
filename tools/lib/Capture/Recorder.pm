@@ -56,18 +56,21 @@ sub new {
 sub name { my ($self) = @_; return $self->{name} }
 
 # Starts a new fixture file; the exchanges recorded so far are written to the previous one.
+# Files are numbered in the order their groups begin. A group given a number of its own
+# takes that one and leaves the count alone, so it can be recorded again by itself later
+# without moving the others.
 sub begin_group {
-  my ($self, $group) = @_;
+  my ($self, $group, $number) = @_;
   $self->end_group;
-  $self->{group} = $group;
-  $self->{groups}++;
+  $self->{group}  = $group;
+  $self->{number} = $number // ++$self->{groups};
   return;
 }
 
 sub end_group {
   my ($self) = @_;
   return if !defined $self->{group};
-  my $file = sprintf '%02d-%s.json', $self->{groups}, $self->{group};
+  my $file = sprintf '%02d-%s.json', $self->{number}, $self->{group};
   my $data = { server => $self->{name}, group => $self->{group}, exchanges => $self->{exchanges} };
   $self->_write($file, $JSON->encode($data));
   $self->{exchanges} = [];

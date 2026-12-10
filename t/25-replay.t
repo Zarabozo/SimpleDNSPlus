@@ -53,7 +53,7 @@ subtest 'what is recorded' => sub {
   my ($first) = $replay->exchanges;
   is_deeply([sort keys %{$first}], [qw(group key label request response)],
     'what an exchange holds');
-  is($first->{group}, 'v1-home', 'the first group comes first');
+  is($first->{group}, 'detect', 'the first group comes first');
 
   my $one_group = Local::Replay->new(server => '8.0', group => 'v2-records');
   is_deeply([groups_of($one_group->exchanges)], ['v2-records'], 'one group by name');
