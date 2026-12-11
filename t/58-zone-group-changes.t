@@ -260,7 +260,7 @@ sub run {
   return;
 }
 
-# 5.0 has no zone groups, and 8.0 has both APIs and a recording of each once it is made.
+# 5.0 has no zone groups, and 8.0 has both APIs and a recording of each.
 for my $api (qw(v1 v2)) {
   my $recording = "$WAY{$api}{file}-module-zone-groups-$api.json";
   for my $name (grep { -e "t/fixtures/capture/$_/$recording" } Local::Replay->servers) {

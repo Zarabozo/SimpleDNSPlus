@@ -594,7 +594,7 @@ sub v2_ending {
   return;
 }
 
-for my $name (grep { -e "t/fixtures/capture/$_/51-module-zones-v2.json" } qw(8.0 9.1)) {
+for my $name (qw(8.0 9.1)) {
   subtest "through the API v. 2 of $name" => sub {
     my $replay = Local::Replay->new(server => $name, group => 'module-zones-v2');
     my $dns    = $replay->client(api => 'v2');
