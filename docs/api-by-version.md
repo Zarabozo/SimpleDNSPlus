@@ -263,6 +263,17 @@ file of its target. Asking for the aliases of an alias returns the target.
 `zoneversions?zone=` gives `<zoneversions zone><version serial timeutc current description
 /></zoneversions>`, and `getzoneversion?zone=&serial=` gives that version's zone file.
 
+- The versions are listed from the first to the last, through v1 on 6.0 and through v2 on
+  9.1. `current` is `true` for one of them and `false` for the others.
+- A zone that was just made has one version, `Zone added through HTTP API (v. 1)`. Each
+  change leaves another, described by the command that made it: `Zone updated by HTTP API
+  v. 1 'addrecord' command`. v2 writes `Zone added through HTTP API (v. 2)` and `Zone updated
+  through HTTP API (v. 2)`, whatever the request.
+- A suspended zone has its versions as any other.
+- A version that is not there, and the versions of a zone that is not there, are 404 through
+  both. `getzoneversion` without `serial` is 406. v2 answers 400 `Error parsing serial number`
+  to a `version` that is not a number.
+
 ### Changing records
 
 | Command | Meaning | Answer |
