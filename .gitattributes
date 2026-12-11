@@ -3,3 +3,7 @@
 
 # Captured answers keep the bytes the server sent, CRLF included.
 t/fixtures/capture/** -text
+
+# They are what servers answered, pages of HTML among them, and not code of this module:
+# GitHub leaves them out of the languages it shows for the repository.
+t/fixtures/** linguist-vendored
