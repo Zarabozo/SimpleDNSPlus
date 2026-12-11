@@ -20,6 +20,9 @@ my $RENAMED       = 'Capture module renamed';
 my $OTHER_LETTERS = 'Grupo de señales';
 my $NO_SUCH_GROUP = 99_999;
 
+# The day the recording says a new zone was made on, whatever day this runs.
+my $DAY = '20260101';
+
 # How each API is asked for the same things, and what it is sent for a change: the API
 # v. 1 has a command for each one and is sent the change alone, and the API v. 2 has one
 # request that replaces every group, so it is sent them all as they are to be.
@@ -247,6 +250,7 @@ sub run {
     asked  => sub { return asked_since($replay, \$mark) },
   );
 
+  $with{dns}{today} = $DAY;
   my ($first, $other) = groups_are_added(\%with);
   group_is_renamed(\%with, $first, $other);
   name_outside_ascii(\%with, $first, $other);

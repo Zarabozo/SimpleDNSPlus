@@ -21,6 +21,10 @@ my $OTHER_LETTERS = 'Grupo de señales';
 my @NAMES         = ($NAME, $SECOND_NAME, $RENAMED, $OTHER_LETTERS);
 my $NO_SUCH_GROUP = 99_999;
 
+# The day a new zone is made on, which the API v. 1 is sent in its serial number. The test
+# says the same, so the recording is found on any other day.
+my $DAY = '20260101';
+
 # 5.0 has no zone groups to change: every one of these operations is refused there before
 # anything is asked, so there is nothing to record.
 my $FIRST_WITH_GROUPS = 5.2;
@@ -34,8 +38,9 @@ sub run {
 
   $rec->begin_group("module-zone-groups-$api", $NUMBER{$api});
   my $module = Capture::Module->new($rec, $api);
-  my $done   = eval { _steps($module); 1 };
-  my $error  = $@;
+  $module->dns->{today} = $DAY;
+  my $done  = eval { _steps($module); 1 };
+  my $error = $@;
   $rec->end_group;
 
   _clean($rec, $api);
