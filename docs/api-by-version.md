@@ -391,7 +391,7 @@ written without the `/v2` prefix.
 | `GET /zones/{zone}/masterfile`, `PUT` | reads or replaces the zone as a zone file | text |
 | `GET /zones/{zone}/versions` | stored versions | `[{Serial,TimeUTC,Current,Description}]` |
 | `POST /zones/{zone}/suspend`, `/resume` | suspends or resumes | 204 |
-| `GET /zones/{zone}/dnsseckeys`, `GET`, `PUT`, `DELETE .../{id}` | DNSSEC keys | `{ID,Type,Created,Algorithm,KeySize,KeyTag,Notes?}` |
+| `GET /zones/{zone}/dnsseckeys`, `GET`, `PUT`, `DELETE .../{id}` | DNSSEC keys | `{ID,Type,Created,Algorithm,KeySize,KeyTag,Notes?,NoSign?}` |
 | `POST /zones/{zone}/dnssecsign?expire=days` | signs the zone | 204 |
 | `GET /zones/{zone}/dnssecds` | DS records for the parent zone; `digest=1`, `2` or `4` | `[{KeyTag,Algorithm,AlgorithmNumeric,DigestType,DigestTypeNumeric,Digest,MasterFileData}]` |
 | `POST /updatehost?name=&ip=&ttl=&comment=` | sets the addresses of a host | 204 |
@@ -484,11 +484,37 @@ are not understood: 400 `Host name is required`.
 
 - The client chooses the key ID in the URL. `{}` is enough: the defaults are a ZSK,
   `RSASHA256`, and only 512 bits, so a client should always send `KeySize`.
-- `Algorithm` is a name. The number (`8`) is refused, and so were `ECDSAP256SHA256` and
-  `ED25519` on both versions.
+- `Type` is `KSK`, `ZSK` or `Simple` (a key that signs both the keys and the zone), in any
+  case; the answer has it as written here. Anything else, `CSK` included: 400
+  `Could not create/update key with specified parameters`.
+- `Algorithm` is a name, in any case. The number (`8`) is refused, and so were
+  `ECDSAP256SHA256` and `ED25519` on both versions. 9.1 made keys with `RSASHA1`,
+  `RSASHA256` and `RSASHA512`.
 - `PUT` on an ID that exists changes `Notes` and `NoSign` and nothing else: the type, the
-  algorithm and the size stay as they were, and the answer is still 200.
-- `dnssecsign` needs `expire`; without it: 400 `Invalid 'expire' value`.
+  algorithm and the size stay as they were, and the answer is still 200. `PUT` answers
+  with the key. `Notes` as an empty text and `NoSign` as `false` take them out of the key.
+- The ID is found whatever the case of its letters, and is **not URL-decoded** (9.1): a
+  `PUT` to `.../dnsseckeys/my%20key` makes a key whose ID is `my%20key`, and the same
+  path finds it again. So an ID with a space, a letter outside ASCII or anything else
+  that a client has to escape cannot be made as it was meant, and a key that was given
+  such an ID in the GUI cannot be reached. The module only takes IDs that need no escaping.
+- An unknown key: 404 with no body, for `GET` and `DELETE`. An unknown zone: 404
+  `Zone not found`.
+- `NoSign` is what the GUI calls "DNSKEY only": the key is published in the zone and signs
+  nothing.
+- `dnssecsign` needs `expire`; without it: 400 `Invalid 'expire' value`. It needs a `ZSK`
+  or `Simple` key that signs: with none, 400 `Zone has no on-line DNSSEC keys` (no keys at
+  all) or `Keys do not include any ZSK or Simple keys (or they have the DNSKEY-only option
+  set)`. A secondary zone: 400 `Zone is secondary`. 100000 days were accepted.
+- Signing again replaces the signatures. With a `KSK` or `Simple` key among the keys, all
+  DNSSEC records are removed and made again; the help file says that with `ZSK` keys only,
+  the `DNSKEY` records and their signatures are left alone.
+- Deleting a key changes nothing in the zone: its `DNSKEY` record and the signatures stay
+  until the zone is signed again.
+- `dnssecds` is made from the `DNSKEY` records in the zone as it was last signed, not from
+  the list of keys: a zone that was never signed gives `[]` whatever keys it has, a new
+  `KSK` has no DS record until the zone is signed, and a deleted one keeps its own until
+  then. `digest=3`: 400 `Invalid digest value`.
 
 ### Options
 
