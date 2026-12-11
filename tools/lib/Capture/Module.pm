@@ -53,4 +53,62 @@ sub step {
   return wantarray ? @result : $result[0];
 }
 
+#
+# Getting the server ready and leaving it as it was, neither of which is recorded.
+#
+
+sub remove_zones {
+  my ($rec, $api, @zones) = @_;
+  for my $zone (@zones) {
+    if ($api eq 'v1') {
+      $rec->request('clean', 'GET', '/removezone', query => [zone => $zone], record => 0);
+    }
+    else {
+      $rec->request('clean', 'DELETE', "/v2/zones/$zone", record => 0);
+    }
+  }
+  return;
+}
+
+# The number of the zone group for the recording, made when it is not there. 5.3 writes
+# the names of its groups in lower case.
+sub group {
+  my ($rec, $api, $name) = @_;
+  return _v2_group($rec, $name) if $api eq 'v2';
+  my $list = $rec->request('groups', 'GET', '/zonegrouplist', record => 0)->decoded_content;
+  my ($existing) = $list =~ /^(\d+)\s+\Q$name\E\s*$/mi;
+  return $existing if defined $existing;
+  my $made = $rec->request('group', 'GET', '/addzonegroup', query => [name => $name], record => 0);
+  my ($number) = $made->decoded_content =~ /(\d+)/;
+  return $number // die "Could not make a zone group\n";
+}
+
+sub _v2_group {
+  my ($rec, $name) = @_;
+  my $groups = _v2_groups($rec);
+  my ($existing) = grep { lc $_->{Name} eq lc $name } @{$groups};
+  return $existing->{ID} if $existing;
+  my ($highest) = sort { $b <=> $a } 0, map { $_->{ID} } @{$groups};
+  my $new       = { ID => $highest + 1, Name => $name };
+  $rec->request('group', 'PUT', '/v2/zonegroups', json => [@{$groups}, $new], record => 0);
+  return $new->{ID};
+}
+
+sub _v2_groups {
+  my ($rec) = @_;
+  my $answer = $rec->request('groups', 'GET', '/v2/zonegroups', record => 0);
+  return JSON::PP->new->utf8->decode($answer->content);
+}
+
+sub remove_group {
+  my ($rec, $api, $group) = @_;
+  if ($api eq 'v1') {
+    $rec->request('clean', 'GET', '/removezonegroup', query => [id => $group], record => 0);
+    return;
+  }
+  my @kept = grep { $_->{ID} != $group } @{ _v2_groups($rec) };
+  $rec->request('clean', 'PUT', '/v2/zonegroups', json => \@kept, record => 0);
+  return;
+}
+
 1;

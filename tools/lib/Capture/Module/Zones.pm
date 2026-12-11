@@ -8,8 +8,6 @@ use 5.014;
 use strict;
 use warnings;
 
-use JSON::PP ();
-
 use Capture::Module ();
 
 our $VERSION = '0.001';
@@ -36,8 +34,8 @@ my %NUMBER = (v1 => 50, v2 => 51);
 sub run {
   my ($rec, $api) = @_;
   my $is_recent = $rec->product_version >= $FIRST_WITH_GROUPS;
-  _remove_zones($rec, $api);
-  my $group = $is_recent ? _group($rec, $api) : $GROUP_ON_5_0;
+  Capture::Module::remove_zones($rec, $api, @ZONES);
+  my $group = $is_recent ? Capture::Module::group($rec, $api, $GROUP_NAME) : $GROUP_ON_5_0;
 
   $rec->begin_group("module-zones-$api", $NUMBER{$api});
   my $module = Capture::Module->new($rec, $api);
@@ -46,9 +44,9 @@ sub run {
   my $error = $@;
   $rec->end_group;
 
-  _remove_zones($rec, $api);
-  _remove_group($rec, $api, $group) if $is_recent;
-  die $error                        if !$done;       ## no critic (ErrorHandling::RequireCarping)
+  Capture::Module::remove_zones($rec, $api, @ZONES);
+  Capture::Module::remove_group($rec, $api, $group) if $is_recent;
+  die $error                                        if !$done;       ## no critic (ErrorHandling::RequireCarping)
   return;
 }
 
@@ -184,65 +182,6 @@ sub _zone_file {
   my ($dns, $api, $zone) = @_;
   return $dns->request(GET => '/getzone', query => { zone => $zone })->text if $api eq 'v1';
   return $dns->request(GET => ['v2', 'zones', $zone, 'masterfile'])->text;
-}
-
-#
-# Getting the server ready and leaving it as it was, neither of which is recorded.
-#
-
-sub _remove_zones {
-  my ($rec, $api) = @_;
-  for my $zone (@ZONES) {
-    if ($api eq 'v1') {
-      $rec->request('clean', 'GET', '/removezone', query => [zone => $zone], record => 0);
-    }
-    else {
-      $rec->request('clean', 'DELETE', "/v2/zones/$zone", record => 0);
-    }
-  }
-  return;
-}
-
-# The number of the zone group for the recording, made when it is not there. 5.3 writes
-# the names of its groups in lower case.
-sub _group {
-  my ($rec, $api) = @_;
-  return _v2_group($rec) if $api eq 'v2';
-  my $list = $rec->request('groups', 'GET', '/zonegrouplist', record => 0)->decoded_content;
-  my ($existing) = $list =~ /^(\d+)\s+\Q$GROUP_NAME\E\s*$/mi;
-  return $existing if defined $existing;
-  my $made =
-    $rec->request('group', 'GET', '/addzonegroup', query => [name => $GROUP_NAME], record => 0);
-  my ($number) = $made->decoded_content =~ /(\d+)/;
-  return $number // die "Could not make a zone group\n";
-}
-
-sub _v2_group {
-  my ($rec)      = @_;
-  my $groups     = _v2_groups($rec);
-  my ($existing) = grep { lc $_->{Name} eq lc $GROUP_NAME } @{$groups};
-  return $existing->{ID} if $existing;
-  my ($highest) = sort { $b <=> $a } 0, map { $_->{ID} } @{$groups};
-  my $new       = { ID => $highest + 1, Name => $GROUP_NAME };
-  $rec->request('group', 'PUT', '/v2/zonegroups', json => [@{$groups}, $new], record => 0);
-  return $new->{ID};
-}
-
-sub _v2_groups {
-  my ($rec) = @_;
-  my $answer = $rec->request('groups', 'GET', '/v2/zonegroups', record => 0);
-  return JSON::PP->new->utf8->decode($answer->content);
-}
-
-sub _remove_group {
-  my ($rec, $api, $group) = @_;
-  if ($api eq 'v1') {
-    $rec->request('clean', 'GET', '/removezonegroup', query => [id => $group], record => 0);
-    return;
-  }
-  my @kept = grep { $_->{ID} != $group } @{ _v2_groups($rec) };
-  $rec->request('clean', 'PUT', '/v2/zonegroups', json => \@kept, record => 0);
-  return;
 }
 
 1;

@@ -61,7 +61,8 @@ back.
 
 The `module-*` recordings are of the module itself: `tools/capture.pl --only module` has it
 carry out its operations on each server and keeps every request it sends with the answer it
-gets, so those tests run on exactly what the module asks.
+gets, so those tests run on exactly what the module asks. `--only module-zone-files` records
+one area alone.
 
 ### Tests against real servers
 

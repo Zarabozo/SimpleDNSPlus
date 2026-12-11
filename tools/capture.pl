@@ -18,17 +18,24 @@ use strict;
 use warnings;
 
 use FindBin qw($Bin);
-use lib "$Bin/lib", "$Bin/../lib";
+use lib "$Bin/lib", "$Bin/../lib", "$Bin/../t/lib";
 
 use Getopt::Long qw(GetOptions);
 use IO::Handle   ();
 
-use Capture::Module::Zones ();
-use Capture::Recorder      ();
-use Capture::ScenarioV1    ();
-use Capture::ScenarioV2    ();
+use Capture::Module::ZoneFiles ();
+use Capture::Module::Zones     ();
+use Capture::Recorder          ();
+use Capture::ScenarioV1        ();
+use Capture::ScenarioV2        ();
 
 our $VERSION = '0.001';
+
+# The scenario that records the module at work on each area of the server.
+my %MODULE_AREA = (
+  'zone-files' => \&Capture::Module::ZoneFiles::run,
+  'zones'      => \&Capture::Module::Zones::run,
+);
 
 STDOUT->autoflush(1);
 exit main();
@@ -37,7 +44,7 @@ sub main {
   my %option = (out => "$Bin/../t/fixtures/capture", target => [], only => 'all');
   GetOptions(\%option, 'target=s@', 'out=s', 'only=s', 'recover=i', 'verbose!')
     or die
-    "Usage: $0 --target NAME=URL [--target ...] [--out DIR] [--only v1|v2|layout|detect|module]"
+    "Usage: $0 --target NAME=URL [--target ...] [--out DIR] [--only v1|v2|layout|detect|module|module-AREA]"
     . " [--recover SECONDS] [--verbose]\n";
   die "Give at least one --target NAME=URL\n" if !@{ $option{target} };
   my $user = $ENV{SDNSPLUS_TEST_USER} // die "Set SDNSPLUS_TEST_USER\n";
@@ -72,9 +79,10 @@ sub capture_server {
     defined $prefix ? "under $prefix" : 'no';
 
   my $done = eval {
-    record_detection($rec)         if $only                            =~ /\A(?:all|detect)\z/;
-    Capture::ScenarioV1::run($rec) if $has_v1 && $only                 =~ /\A(?:all|v1)\z/;
-    record_module($rec, v1 => $has_v1, v2 => defined $prefix) if $only =~ /\A(?:all|module)\z/;
+    record_detection($rec)         if $only            =~ /\A(?:all|detect)\z/;
+    Capture::ScenarioV1::run($rec) if $has_v1 && $only =~ /\A(?:all|v1)\z/;
+    record_module($rec, $only, v1 => $has_v1, v2 => defined $prefix)
+      if $only =~ /\A(?:all|module\b)/;
     if (defined $prefix) {
       Capture::ScenarioV2::run($rec, $prefix) if $only =~ /\A(?:all|v2)\z/;
       Capture::ScenarioV2::run_side_by_side($rec, $prefix)
@@ -133,10 +141,15 @@ sub record_detection {
 
 # What the module itself asks for each of its operations, through each API the server has,
 # and what it is answered. The tests of the operations run on these.
+# "module" records every area, and "module-zone-files" that one alone.
 sub record_module {
-  my ($rec, %has) = @_;
+  my ($rec, $only, %has) = @_;
+  my ($wanted) = $only =~ /\Amodule-(.+)\z/;
+  my @areas = grep { !defined $wanted || $_ eq $wanted } sort keys %MODULE_AREA;
+  die "There is no '$wanted' among the areas of the module: @{[sort keys %MODULE_AREA]}\n"
+    if !@areas;
   for my $api (grep { $has{$_} } qw(v1 v2)) {
-    Capture::Module::Zones::run($rec, $api);
+    $MODULE_AREA{$_}->($rec, $api) for @areas;
   }
   return;
 }
