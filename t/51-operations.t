@@ -15,14 +15,18 @@ use SimpleDNSPlus::Operations;
 # the error for an operation a server lacks.
 
 my @OPERATIONS = qw(
-  add_zone_group clear_cache create_zone delete_zone ip_block options plugin_state plugins
-  remove_zone_group rename_zone_group resume_zone set_ip_block set_options set_plugins
-  set_zone_file statistics suspend_zone update_zone zone zone_file zone_groups zone_state zones
+  add_zone_group clear_cache create_dnssec_key create_zone delete_dnssec_key delete_zone
+  dnssec_ds dnssec_key dnssec_keys ip_block options plugin_state plugins remove_zone_group
+  rename_zone_group resume_zone set_ip_block set_options set_plugins set_zone_file sign_zone
+  statistics suspend_zone update_dnssec_key update_zone zone zone_file zone_groups zone_state
+  zones
 );
 
 # What only the API v. 2 has.
-my %IS_V2_ONLY =
-  map { $_ => 1 } qw(ip_block options plugin_state plugins set_ip_block set_options set_plugins);
+my %IS_V2_ONLY = map { $_ => 1 } qw(
+  create_dnssec_key delete_dnssec_key dnssec_ds dnssec_key dnssec_keys ip_block options
+  plugin_state plugins set_ip_block set_options set_plugins sign_zone update_dnssec_key
+);
 
 # What came after 5.0, with the version that brought it to the API v. 1.
 my %FIRST_V1_VERSION = map { $_ => '5.2' }

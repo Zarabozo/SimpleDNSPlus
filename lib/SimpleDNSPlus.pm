@@ -185,8 +185,8 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 Version 0.001. This is a development version: it finds out which server it is talking to,
 lists, makes, changes and removes its zones, reads and replaces a zone as a zone file,
 lists, adds, renames and removes its zone groups, reads its statistics, clears its cache,
-reads and changes its options, its IP blocking and its plug-ins, and sends any other request
-as it is told to.
+reads and changes its options, its IP blocking and its plug-ins, makes the DNSSEC keys of
+a zone and signs it, and sends any other request as it is told to.
 
 =head1 SYNOPSIS
 
@@ -220,8 +220,13 @@ as it is told to.
   my $statistics = $dns->statistics;
   $dns->set_options(DNS_In_MaxTCP => 50) if $dns->supports('set_options');
 
+  # DNSSEC, on a server that has the API v. 2
+  $dns->create_dnssec_key('example.org', 'ksk-2026', Type => 'KSK');
+  $dns->create_dnssec_key('example.org', 'zsk-2026');
+  $dns->sign_zone('example.org', expire => 30);
+
   # Anything else in the HTTP API, as its documentation writes it
-  my $keys = $dns->request(GET => '/v2/zones/example.org/dnsseckeys')->json;
+  my $versions = $dns->request(GET => '/v2/zones/example.org/versions')->json;
 
 =head1 DESCRIPTION
 
@@ -390,16 +395,20 @@ The server itself: C<statistics> and C<clear_cache> on every version, and from 8
 C<options>, C<set_options>, C<ip_block>, C<set_ip_block>, C<plugins>, C<set_plugins> and
 C<plugin_state>.
 
+=item L<SimpleDNSPlus::Operations::DNSSEC>
+
+The DNSSEC keys of a zone and its signing, from 8.0 on: C<dnssec_keys>, C<dnssec_key>,
+C<create_dnssec_key>, C<update_dnssec_key>, C<delete_dnssec_key>, C<sign_zone> and
+C<dnssec_ds>.
+
 =item L<SimpleDNSPlus::Operations::Records>
 
 =item L<SimpleDNSPlus::Operations::Hosts>
 
 =item L<SimpleDNSPlus::Operations::ZoneVersions>
 
-=item L<SimpleDNSPlus::Operations::DNSSEC>
-
 The places of what is still to come: the records of a zone one by one, the address of a
-host name, the stored versions of a zone and its DNSSEC keys.
+host name and the stored versions of a zone.
 
 =back
 
@@ -427,7 +436,9 @@ With the errors of L</request> when the server cannot be reached or refuses.
 
 =back
 
-An operation that changes something returns nothing. On a server with only the API v. 1,
+An operation that changes something returns nothing, but for the few that make something
+only the server knows all of, such as the number of a new zone group or a new key, which
+return it. On a server with only the API v. 1,
 some of them take several requests, which are sent one after the other: when one fails,
 what the ones before it did stays done. Each operation says when that is so.
 
