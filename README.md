@@ -3,85 +3,113 @@
 A Perl client for the HTTP API of [Simple DNS Plus](https://simpledns.plus/), the DNS server
 for Windows. The module itself runs on any platform.
 
-**Status: in development, and not on CPAN yet. The operations are written and tested against
-every server version; the documentation for users and the first release are what is left.**
-
-## What it will do
-
 Simple DNS Plus has had two HTTP APIs: the command style of versions 5.0 to 8.0 (v. 1, plain
-text and XML) and the REST style of versions 8.0 and later (v. 2, JSON). This module is being
-written to give one interface over both, for every server from 5.0 to 9.1:
+text and XML) and the REST style of versions 8.0 and later (v. 2, JSON). This module gives
+one interface over both, for every server from 5.0 to 9.1:
 
-- simple to use and to remember;
-- unsurprising to someone who knows the HTTP API;
-- the same code works against every server version: an operation a server lacks is
-  translated into what it has where that is possible, and fails with a clear error where it
-  is not.
+- the operations, their arguments and what they return have the names of the current API,
+  so whoever knows the HTTP API knows what to expect;
+- the same code works against every server version: what a server lacks is translated into
+  what it has where that is possible;
+- where it is not possible, the call fails with a clear error before anything is sent, and
+  `supports` says so beforehand.
 
-[docs/api-by-version.md](https://github.com/Zarabozo/SimpleDNSPlus/blob/main/docs/api-by-version.md)
-describes what each server version really does. It was written from answers recorded from one
-installation of each version, which are in `t/fixtures/capture/`.
+**Status: not on CPAN yet. The first release is being prepared.**
 
-## Requirements
+## Example
 
-Perl 5.14 or later.
+```perl
+use SimpleDNSPlus;
 
-## Development
+my $dns = SimpleDNSPlus->new(
+  url      => 'http://dns.example.net:8053',
+  username => 'admin',
+  password => 'secret',
+);
+
+say 'Simple DNS Plus ', $dns->server_version;
+
+for my $zone ($dns->zones(type => 'primary')) {
+  say $zone->{Name};
+}
+
+$dns->create_zone('example.com');
+$dns->add_record('example.com', Name => 'www.example.com', Type => 'A', Data => '192.0.2.1');
+say "$_->{Name} $_->{Type} $_->{Data}" for $dns->records('example.com');
+
+# The addresses of a host, whose zone the server finds
+$dns->update_host('home.example.com', '203.0.113.7', ttl => 300);
+
+# What a version does not have can be asked about first
+$dns->suspend_zone('example.com') if $dns->supports('suspend_zone');
+
+# Anything else in the HTTP API, as its documentation writes it
+my $config = $dns->request(GET => '/getconfig')->text;
+```
+
+A call that fails dies with an object that says what went wrong:
+
+```perl
+my $created = eval { $dns->create_zone('example.com'); 1 };
+if (!$created) {
+  my $error = $@;
+  die $error if !ref $error || !$error->isa('SimpleDNSPlus::Error::HTTP');
+  warn 'The server answered ', $error->status, ': ', $error->body;
+}
+```
+
+## Installation
+
+Once the module is on CPAN:
+
+```
+cpanm SimpleDNSPlus
+```
+
+From a copy of this repository:
 
 ```
 perl Makefile.PL
+make
 make test
+make install
 ```
 
-The author tests need Perl::Tidy (the release named in `Makefile.PL`), Perl::Critic,
-Test::Pod and Test::Pod::Coverage:
+It needs Perl 5.14 or later, LWP::UserAgent 6 and URI. What else it uses comes with Perl. A
+server reached over HTTPS needs LWP::Protocol::https as well.
+
+## What works on which version
+
+| | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Zones: list, read, create, change, delete | yes | yes | yes | yes | yes | yes |
+| Zone files, records, the addresses of a host | yes | yes | yes | yes | yes | yes |
+| Statistics, clearing the cache | yes | yes | yes | yes | yes | yes |
+| Suspending and resuming a zone, zone groups | - | yes | yes | yes | yes | yes |
+| Comments on records | - | yes | yes | yes | yes | yes |
+| The stored versions of a zone | - | - | - | yes | yes | yes |
+| Server options, IP blocking, plug-ins | - | - | - | - | yes | yes |
+| DNSSEC keys and signing | - | - | - | - | yes | yes |
+| Basic authentication | yes | yes | yes | yes | yes | yes |
+| Digest authentication, HTTPS | - | - | yes | yes | yes | yes |
+
+The whole of it, operation by operation, is in the module's documentation:
 
 ```
-prove -lr xt/author
+perldoc SimpleDNSPlus
+perldoc SimpleDNSPlus::Compatibility
 ```
 
-`xt/dist` measures the Kwalitee of a built distribution and needs Module::CPANTS::Analyse; it
-skips when there is no tarball in the directory.
+`SimpleDNSPlus::Compatibility` also says what the module does itself where a server cannot,
+and what stays different between versions whatever the module does. It was written from what
+one installation of each of the six versions above answered; the module is tested against all
+of them.
 
-### Coverage
+## Development
 
-`tools/coverage.pl` needs Devel::Cover. It prints how much of each module the tests in `t`
-run, and fails when the statements, branches, conditions or subroutines that were run are
-less than `--min`, or when no test loads a module:
-
-```
-perl tools/coverage.pl --min 100
-```
-
-### Tests without a server
-
-The tests in `t` never open a connection. `t/fixtures/capture` holds what real servers of
-every supported version answered to some two thousand requests, recorded by
-`tools/capture.pl`, and `t/lib/Local/Replay.pm` gives a test a client that gets those answers
-back.
-
-The `module-*` recordings are of the module itself: `tools/capture.pl --only module` has it
-carry out its operations on each server and keeps every request it sends with the answer it
-gets, so those tests run on exactly what the module asks. `--only module-zone-files` records
-one area alone.
-
-### Tests against real servers
-
-`xt/live` sends real requests, and is skipped unless the environment says where to:
-
-| Variable | Value |
-|---|---|
-| `SDNSPLUS_TEST_SERVERS` | A `name=url` for each server, with spaces between them: `5.0=http://192.0.2.10:8053 9.1=http://192.0.2.11:8053` |
-| `SDNSPLUS_TEST_USER` | The user name of the HTTP API, the same on every server |
-| `SDNSPLUS_TEST_PASS` | Its password |
-| `SDNSPLUS_TEST_SWITCH_AUTH` | Optional. When true, the servers from 6.0 on are switched to Digest authentication and back to Basic |
-
-```
-prove -lr xt/live
-```
-
-These tests create and delete zones under `sdnsplus-live.test` and a zone group called
-`sdnsplus-live`, so run them only against servers where that does no harm.
+[CONTRIBUTING.md](https://github.com/Zarabozo/SimpleDNSPlus/blob/main/CONTRIBUTING.md) says
+how the tests are run, with and without a server. Bugs and requests go to the
+[issues of the repository](https://github.com/Zarabozo/SimpleDNSPlus/issues).
 
 ## License
 
