@@ -32,11 +32,23 @@ sub refuse_unknown {
 # which can only be a mistake, is stopped here.
 sub zone_name {
   my ($class, $name) = @_;
-  $class->refuse('zone', 'The name of the zone is required')    if !defined $name || !length $name;
-  $class->refuse('zone', 'The name of the zone must be a text') if ref $name;
-  $class->refuse('zone', "The name of a zone has no spaces or control characters: '$name'")
+  return $class->_domain_name(zone => 'zone', $name);
+}
+
+# A host is named as a zone is, and what cannot be in the name of one cannot be in the
+# other's.
+sub host_name {
+  my ($class, $name) = @_;
+  return $class->_domain_name(name => 'host', $name);
+}
+
+sub _domain_name {
+  my ($class, $argument, $what, $name) = @_;
+  $class->refuse($argument, "The name of the $what is required") if !defined $name || !length $name;
+  $class->refuse($argument, "The name of the $what must be a text") if ref $name;
+  $class->refuse($argument, "The name of a $what has no spaces or control characters: '$name'")
     if $name =~ /[\s\p{Cntrl}]/;
-  $class->refuse('zone', "The name of a zone has no '/': '$name'") if $name =~ m{/};
+  $class->refuse($argument, "The name of a $what has no '/': '$name'") if $name =~ m{/};
   return $name =~ s/[.]\z//r;
 }
 
@@ -131,6 +143,12 @@ first of them in alphabetical order.
 The name of a zone, as given, without a dot at the end. It dies when there is none, and
 when it has a space, a control character or a C</>: the server would not refuse such a
 name, it would make a zone out of what is left of it.
+
+=head2 host_name
+
+  my $host = SimpleDNSPlus::Arguments->host_name($name);
+
+The name of a host, checked in the same way. What it refuses names the argument C<name>.
 
 =head2 number
 

@@ -220,6 +220,9 @@ other request as it is told to.
   $dns->remove_records('example.org', Name => 'old.example.org');
   say "$_->{Name} $_->{Type} $_->{Data}" for $dns->records('example.org');
 
+  # The addresses of a host, whose zone the server finds
+  $dns->update_host('home.example.org', '203.0.113.7', ttl => 300);
+
   # What a version does not have can be asked about first
   $dns->suspend_zone('example.org') if $dns->supports('suspend_zone');
 
@@ -274,8 +277,7 @@ The version is in the C<Server> header of the answer. Where something between th
 and the server has replaced that header, there is a second way to find out: see
 L</BEHIND A REVERSE PROXY>.
 
-Some of the operations are still to come. What each server version does is described in
-F<docs/api-by-version.md> in the repository.
+What each server version does is described in F<docs/api-by-version.md> in the repository.
 
 =head1 METHODS
 
@@ -420,7 +422,8 @@ records and the zone file of one are read with C<records> and C<zone_file>.
 
 =item L<SimpleDNSPlus::Operations::Hosts>
 
-The place of what is still to come: the address of a host name.
+The addresses of one host name, as a dynamic DNS client sets them: C<update_host> and
+C<remove_host>.
 
 =back
 
