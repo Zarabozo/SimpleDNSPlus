@@ -17,9 +17,10 @@ use SimpleDNSPlus::Operations;
 my @OPERATIONS = qw(
   add_record add_zone_group change_records clear_cache create_dnssec_key create_zone
   delete_dnssec_key delete_zone dnssec_ds dnssec_key dnssec_keys ip_block options plugin_state
-  plugins records remove_records remove_zone_group rename_zone_group replace_records resume_zone
+  plugins records remove_host remove_records remove_zone_group rename_zone_group replace_records
+  resume_zone
   set_ip_block set_options set_plugins set_records set_zone_file sign_zone statistics
-  suspend_zone update_dnssec_key update_zone zone zone_file zone_groups zone_state
+  suspend_zone update_dnssec_key update_host update_zone zone zone_file zone_groups zone_state
   zone_versions zones
 );
 
