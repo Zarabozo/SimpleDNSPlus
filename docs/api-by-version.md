@@ -233,8 +233,22 @@ without data.
 - `addzonegroup?name=` answers with the new id as plain text. Ids are not reused.
 - `zonegrouplist` gives `id name` lines, or `<zonegroups><zonegroup id name /></zonegroups>`.
 - **`removezonegroup` on a group that has zones removes those zones too**, without a warning.
+- **`removezonegroup?id=0` on 5.2 and 5.3 removes every zone that is in no group**: see
+  [Requests that destroy data](#requests-that-destroy-data). 6.0 answers 406
+  `zone group 0 not found`.
 - 5.0 has no group commands, but its `updatezone` accepts `zonegroup` and its lists report it.
-- 5.3 stores group names in lower case: `Capture group` comes back as `capture group`.
+- 5.3 writes a group name in lower case when the name comes in the URL of a GET:
+  `addzonegroup?name=Capture group` is stored as `capture group`. The same name in the form of
+  a POST keeps its case, as it does on every other version either way. So the module sends
+  these commands as a POST.
+- A name is unique whatever its case: with `Customers` there, `addzonegroup` and
+  `renamezonegroup` answer 406 `group name already exists` to `CUSTOMERS` (5.2, 5.3, 6.0).
+  Renaming a group to the name it has, or to that name in another case, answers 200.
+- A name is otherwise kept as it is sent, with characters outside ASCII and with spaces at
+  its ends (5.2, 5.3, 6.0).
+- `renamezonegroup` and `removezonegroup` answer 406 `zone group N not found` for an id that no
+  group has, and 406 `Invalid 'id' parameter` for one that is not a number. `renamezonegroup`
+  answers that for `id=0` as well.
 
 ### Alias zones (5.2 and 5.3 only)
 
@@ -427,6 +441,14 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
 `Cannot delete zone group N because it contains one or more zones`), unlike v1
 `removezonegroup`, which removes the zones.
 
+- Two items with the same `ID` or the same `Name` are refused: 400
+  `Failed to parse zone groups: An item with the same key has already been added.` (8.0, 9.1).
+  Names that differ only in case are the same name (9.1; not tried on 8.0).
+- A name is kept as it is sent, with characters outside ASCII and with spaces at its ends
+  (9.1).
+- Since the request replaces every group, a client that changes one reads them all first and
+  sends them back. Two clients doing that at once can undo each other's change.
+
 ### Records
 
 - `Name` is always the full name without a trailing dot (`www.example.com`); a trailing dot is
@@ -523,3 +545,21 @@ tried again: not on 9.1, and not with a secondary zone that has records.
 
 For the module this means: never send `OPTIONS`, never send an empty zone file, check addresses
 before sending them, and never ask for another type for a zone.
+
+## Requests that destroy data
+
+These answer as if nothing were wrong and remove far more than they say.
+
+| Version | Request | What it does |
+|---|---|---|
+| 5.2, 5.3 | `removezonegroup?id=0` | Answers 200 `OK - zone group removed` and **deletes every zone that is in no group**, which on most servers is every zone |
+| v1, 5.2 and later | `removezonegroup?id=N` for a group that has zones | Deletes those zones with the group, and answers 200 |
+
+0 is not a zone group: it is what a zone in no group has for one, so the first is the second
+applied to the zones that have no group. It was found on 2026-12-10 with a server that had no
+zones, and then confirmed with one zone made for it. 6.0 answers 406 `zone group 0 not found`.
+It was not tried on 8.0, nor on 9.1 with its API v. 1 turned on. The API v. 2 has no such
+request: its list of groups has no item for 0, and it refuses to drop a group that has zones.
+
+For the module this means: refuse 0 for the number of a group before anything is sent, and look
+for the zones of a group before asking to remove it, on every version.
