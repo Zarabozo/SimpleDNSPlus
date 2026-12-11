@@ -15,7 +15,7 @@ short_subroutine_statements = 1
 # pieces of it in files of their own. And those classes have a _v1_ and a _v2_ method for
 # each operation, which SimpleDNSPlus calls by a name it puts together.
 [Subroutines::ProhibitUnusedPrivateSubroutines]
-allow = _default_message _perform _v1 _v2 _server_has _refuse_unsupported
+allow = _default_message _perform _v1 _v2 _server_has _refuse_unsupported _check_records
 private_name_regex = _(?!v[12]_)\w+
 
 # The default list without "record", which is the DNS word here and can mean nothing else.

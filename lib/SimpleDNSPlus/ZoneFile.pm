@@ -12,6 +12,13 @@ use SimpleDNSPlus::ZoneFile::Lexer;
 
 our $VERSION = '0.001';
 
+# A zone file can be used where its text is wanted. One with no records is the empty text,
+# and is still something: what a server gives for a zone it has no records of.
+use overload
+  q{""}    => sub { return $_[0]->text },
+  bool     => sub { return 1 },
+  fallback => 1;
+
 my $MAX_TTL = 2**31 - 1;
 
 my %SECONDS_IN = (s => 1, m => 60, h => 3600, d => 86_400, w => 604_800);
@@ -64,6 +71,7 @@ sub parse {
     if ($is_directive) { $self->_apply_directive($context, $entry) }
     else               { $self->_read_record($context, $entry) }
   }
+  $self->{text} = $args{text};
   return $self;
 }
 
@@ -85,7 +93,16 @@ sub add_record {
     if !defined $self->_name_in_zone($record->name);
   my $problem = $self->_soa_problem($record);
   _refuse('data', $problem) if defined $problem;
+
+  # The text that was read is no longer the text of this zone file.
+  delete $self->{text};
   return $self->_keep($record);
+}
+
+sub text {
+  my ($self) = @_;
+  return $self->{text} if defined $self->{text};
+  return @{ $self->{records} } ? $self->as_string : q{};
 }
 
 sub as_string {
@@ -515,6 +532,18 @@ values L<SimpleDNSPlus::Record/new> takes.
 The name is the full name and has to be in the zone. An SOA record has to be named as the
 zone and have its seven fields, the last five in plain numbers, and there can be only one.
 Anything else is refused with a L<SimpleDNSPlus::Error::Invalid>.
+
+=head2 text
+
+  my $text = $zone_file->text;
+  print {$backup} $zone_file;
+
+The zone file as text, which is also what the object gives wherever it is used as text. For
+a zone file made by L</parse> it is the text that was read, exactly as it was given, until
+a record is added. From then on, and for a zone file made by L</new>, it is what
+L</as_string> gives, and the empty text while there are no records.
+
+The object is always true, one with no records too.
 
 =head2 as_string
 

@@ -469,6 +469,33 @@ subtest 'every record type reads back as it was written' => sub {
   is($read->as_string, $zone_file->as_string, 'and writing what was read gives the same text');
 };
 
+subtest 'a zone file as text' => sub {
+  my $given = "; kept as it is\n\$TTL 1h\n\@ IN SOA $SOA\nwww IN A 192.0.2.1\n";
+  my $read  = SimpleDNSPlus::ZoneFile->parse(zone => 'example.com', text => $given);
+  is($read->text, $given, 'one that was read is the text it was read from');
+  is("$read",     $given, 'and that is what it is where a text is wanted');
+  ok($read eq $given, 'so it compares as that text does');
+  isnt($read->as_string, $given, 'which is not the text this module writes');
+
+  $read->add_record(name => 'ftp.example.com', type => 'A', data => '192.0.2.2');
+  is($read->text, $read->as_string, 'with a record added, it is the text that is written');
+  like("$read", qr/^ftp\tIN\tA\t192[.]0[.]2[.]2\r\n\z/m, 'with that record in it');
+
+  my $built = started();
+  is("$built", $built->as_string, 'one that was built is the text that is written');
+
+  my $new = zone_file();
+  is("$new", q{}, 'one with no records is the empty text');
+  ok($new, 'and is true all the same');
+  my $empty = SimpleDNSPlus::ZoneFile->parse(zone => 'example.com', text => q{});
+  is("$empty", q{}, 'so is one read from the empty text');
+  ok($empty, 'which is true as well');
+
+  $new->add_record(name => 'www.example.com', type => 'A', data => '192.0.2.1');
+  my $error = eval { my $text = "$new"; 1 } ? undef : $@;
+  isa_ok($error, 'SimpleDNSPlus::Error::Invalid', 'one with records and no SOA, as text');
+};
+
 is_deeply(\@warnings, [], 'nothing warned');
 
 done_testing;

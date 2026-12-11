@@ -9,6 +9,7 @@ use SimpleDNSPlus::API::V2;
 use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Error::Unsupported;
 use SimpleDNSPlus::Operations;
+use SimpleDNSPlus::RecordTypes;
 use SimpleDNSPlus::Server;
 use SimpleDNSPlus::Transport;
 
@@ -29,6 +30,11 @@ use parent qw(
 our $VERSION = '0.001';
 
 my $CHECK = 'SimpleDNSPlus::Arguments';
+
+my $NOT_ASCII = qr/[^\x00-\x7F]/;
+
+# Before this version a comment keeps only ASCII, like the data of a record on every one.
+my $FIRST_WITH_ANY_COMMENT = '6.0';
 
 sub new {
   my ($class, %arguments) = @_;
@@ -109,6 +115,45 @@ sub _refuse_unsupported {
   );
 }
 
+# A server answers that all went well for a record that it does not keep as it was sent:
+# one of a type its version lacks is dropped, and a character outside ASCII is stored as a
+# "?", or takes the record with it when it is in the name. So what a record would lose is
+# refused before it is sent. docs/api-by-version.md has what each version was seen to do.
+sub _check_records {
+  my ($self, $operation, @records) = @_;
+  for my $record (@records) {
+    my ($name, $type) = ($record->name, $record->type);
+    $self->_check_record_type($operation, $type);
+    $CHECK->refuse('name',
+          "The record name '$name' has characters outside ASCII: "
+        . q{an international name is sent in its 'xn--' form})
+      if $name =~ $NOT_ASCII;
+    $CHECK->refuse('data',
+          "The data of the $type record '$name' has characters outside ASCII, which no version of "
+        . q{Simple DNS Plus keeps: in a text, their bytes can be written as \\DDD})
+      if $record->data =~ $NOT_ASCII;
+    $self->_refuse_unsupported(
+      $operation,
+      'a comment with characters outside ASCII',
+      "Simple DNS Plus $FIRST_WITH_ANY_COMMENT"
+    ) if ($record->comment // q{}) =~ $NOT_ASCII && !$self->_server_has($FIRST_WITH_ANY_COMMENT);
+  }
+  return;
+}
+
+sub _check_record_type {
+  my ($self, $operation, $type) = @_;
+  my $first = SimpleDNSPlus::RecordTypes->first_version($type);
+  $self->_refuse_unsupported(
+    $operation,
+    "$type records",
+    'a version of Simple DNS Plus that keeps them, and none up to 9.1 was seen to'
+  ) if !defined $first;
+  $self->_refuse_unsupported($operation, "$type records", "Simple DNS Plus $first")
+    if !$self->_server_has($first);
+  return;
+}
+
 1;
 
 __END__
@@ -122,8 +167,8 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 =head1 VERSION
 
 Version 0.001. This is a development version: it finds out which server it is talking to,
-lists, makes, changes and removes its zones, lists its zone groups, and sends any other
-request as it is told to.
+lists, makes, changes and removes its zones, reads and replaces a zone as a zone file,
+lists its zone groups, and sends any other request as it is told to.
 
 =head1 SYNOPSIS
 
@@ -145,6 +190,10 @@ request as it is told to.
   $dns->create_zone('example.com');
   $dns->update_zone('example.com', Group => 5);
   $dns->delete_zone('example.com');
+
+  # A zone as a zone file
+  my $zone_file = $dns->zone_file('example.org');
+  $dns->set_zone_file('example.net', $text);
 
   # What a version does not have can be asked about first
   $dns->suspend_zone('example.org') if $dns->supports('suspend_zone');
@@ -310,6 +359,8 @@ The groups that zones are kept in: C<zone_groups>.
 
 =item L<SimpleDNSPlus::Operations::ZoneFiles>
 
+A zone as a zone file: C<zone_file> and C<set_zone_file>.
+
 =item L<SimpleDNSPlus::Operations::Records>
 
 =item L<SimpleDNSPlus::Operations::Hosts>
@@ -320,9 +371,8 @@ The groups that zones are kept in: C<zone_groups>.
 
 =item L<SimpleDNSPlus::Operations::Server>
 
-The places of what is still to come: a zone as a zone file, its records one by one, the
-address of a host name, the stored versions of a zone, its DNSSEC keys, and the server
-itself.
+The places of what is still to come: the records of a zone one by one, the address of a
+host name, the stored versions of a zone, its DNSSEC keys, and the server itself.
 
 =back
 

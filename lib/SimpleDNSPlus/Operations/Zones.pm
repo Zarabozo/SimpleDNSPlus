@@ -335,12 +335,13 @@ sub _v1_send_again {
   my @source =
     $wanted{Type} eq 'Secondary'
     ? (masterip => $wanted{PrimaryIP})
-    : (data => $self->_v1_zone_file($zone));
+    : (data => $self->_v1_records_as_sent($zone));
   $self->_v1->change('updatezone', zone => $zone, @source, zonegroup => $wanted{Group});
   return;
 }
 
-sub _v1_zone_file {
+# The file goes back as the server gave it, which keeps its serial number.
+sub _v1_records_as_sent {
   my ($self, $zone) = @_;
   my $file = $self->_v1->ask('getzone', zone => $zone)->text;
   SimpleDNSPlus::Error::Parse->throw(message => "The server gave no records for the zone '$zone'")

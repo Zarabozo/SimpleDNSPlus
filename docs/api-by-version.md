@@ -84,6 +84,10 @@ Also checked by hand, with a TXT record and a comment holding `ñ` and `€`.
   `PATCH .../records` in v2. The request still answers 200.
 - Comments: 5.0 to 5.3 store `?` there too. From 6.0 on a comment keeps its text, in a zone
   file and in the `Comment` of a v2 record.
+- A record name in a zone file: 5.0 to 5.3 store `?` in the name, and 6.0 and 9.1 drop the
+  record. An international name goes in its `xn--` form.
+- Bytes written as `\DDD` in the data of a TXT record (`"caf\195\169"`) are kept as written by
+  every version: that is how text outside ASCII can be stored.
 - Answers are UTF-8, as their `Content-Type` says.
 
 ## v1: how commands are sent
@@ -176,7 +180,11 @@ end in CRLF.
   blank when it repeats, `IN` only on the SOA line, names relative to the zone, `@` for the zone
   itself, the SOA spread over seven commented lines.
 - A secondary zone that has never transferred returns 200 with an empty body.
+- A suspended zone is read like any other.
 - Record commands set the serial to the date form `YYYYMMDDnn`.
+- A zone file whose serial number is not higher than the one the zone has: 5.0 to 5.3 keep the
+  file as it was sent, serial number included. 6.0 gave the zone a serial number of the day,
+  `YYYYMMDD01`, when it was sent a lower one.
 
 A reader of these files must therefore handle both a hand-written layout and the server's own.
 
@@ -210,6 +218,9 @@ named:
   report the zone in a group that does not exist. v2 refuses the same with 400.
 - A suspended primary zone that is sent again is resumed by 5.2 and stays suspended on 6.0 and
   8.0. A secondary zone that is sent its `masterip` again is resumed on every version tried.
+- `data` for a secondary zone was not tried, and neither was `PUT .../masterfile` for one in
+  v2: changing the type of a zone is what stopped a server (see the last chapter). The module
+  asks what the zone is first and sends neither.
 - Every command that changes something works as a POST with a form: `updatezone` and
   `removezone` on every version, `suspendzone`, `resumezone` and the zone group commands from 5.2.
 
@@ -286,6 +297,22 @@ The table above holds for zone files too: what `addrecord` refuses, a zone file 
   (`;Added via HTTP API at 12/9/2026 9:11:33 PM`).
 
 A client that sends a zone file can only know what was kept by reading the zone back.
+
+More types were tried in a zone file alone, one record of each, on 5.0, 5.2, 5.3, 6.0 and 9.1
+(8.0 was not there to be asked):
+
+| Type | 5.0 | 5.2 | 5.3 | 6.0 | 9.1 |
+|---|---|---|---|---|---|
+| A6, ATMA, MB, MG, MINFO, MR, NSAP, RT, X25 | kept | kept | kept | kept | kept |
+| DHCID, DLV, NSEC, NSEC3, NSEC3PARAM | dropped | kept | kept | kept | kept |
+| CERT, DNSKEY, RRSIG | dropped | dropped | dropped | dropped | kept |
+| APL, CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG, SMIMEA, WKS | dropped | dropped | dropped | dropped | dropped |
+
+A second form of SSHFP (`4 2` and 64 hexadecimal digits) was dropped like the first. "Dropped"
+is what happened to the one record that was sent: a type may have another form that a server
+keeps. `SimpleDNSPlus::RecordTypes` holds both tables as the first version that keeps each
+type, and `xt/live/31-zone-files.t` sends every one of them to every server it is given.
+These types were not tried with `addrecord` or through the records of v2.
 
 ## v1: errors
 
@@ -378,7 +405,13 @@ written without the `/v2` prefix.
 - `GET /zones/{zone}/state` is `{"Serial":N}` for a primary zone. A secondary zone that was never
   transferred has `{"Serial":null,"Expired":true,"LastRefresh":"1970-01-01T00:00:00",
   "NextRefresh":"0001-01-01T00:00:00"}`.
-- `PUT .../masterfile` or `PUT .../records` on a zone that does not exist creates it.
+- `PUT .../masterfile` or `PUT .../records` on a zone that does not exist creates it. On 9.1
+  the zone that `PUT .../masterfile` makes has `"DefaultTTL":10800` among its settings,
+  whatever the `$TTL` of the file, where one made by `PUT /zones/{zone}` has no `DefaultTTL`.
+- `PUT .../masterfile` on a zone that is there leaves its settings as they are: it stays in its
+  group, and suspended when it was.
+- `GET .../masterfile` of a suspended zone gives its zone file, and of a secondary zone that was
+  never transferred 200 with an empty body, as v1 does.
 - `Type` is `Primary` in zone settings and `primary` in the zone list.
 - An unknown setting is ignored (204), and so is an unknown `type` filter on the list, which
   then returns every zone.
@@ -414,7 +447,8 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
 - A zone file whose serial is not higher than the stored one does not keep its serial. 8.0
   uses the stored serial plus one, also when the file is identical to what is stored. 9.1
   reused the stored serial and emptied the zone's version history, as the description of the
-  remaining version says.
+  remaining version says. Sent a serial lower than the stored one, 9.1 gave the zone a serial
+  of the day, `YYYYMMDD01`.
 
 ### Host update
 
