@@ -24,6 +24,10 @@ my $FIRST_WITH_UNICODE_COMMENTS = 6;
 my $LENGTH_REQUIRED             = 411;
 my $RESTART_TRIES               = 20;
 
+# 5.3 has Digest too, but stops altogether when its API is used to change how its API is
+# reached: there the setting is changed in the program or in its configuration file.
+my $FIRST_SWITCHED_BY_ITS_API = 6;
+
 sub error_of {
   my ($code) = @_;
   my $error = eval { $code->(); 1 } ? undef : $@;
@@ -142,59 +146,72 @@ sub keeps_text {
   return;
 }
 
+# Where a server keeps the kind of authentication it asks for: an option of v2, and on a
+# server with v1 alone an attribute of the configuration that getconfig gives and
+# updateconfig takes. 1 is Basic and 2 is Digest in both.
+sub authentication {
+  my ($dns, $has) = @_;
+  return $dns->request(GET => '/v2/options')->json->{HTTPAPI_Auth} if $has->{v2};
+  my ($kind) = $dns->request(GET => '/getconfig')->text =~ /<HTTPAPI\s[^>]*\bAuth="(\d+)"/;
+  return $kind;
+}
+
 # The server restarts its listener when the kind of authentication changes, and the request
 # that asks for the change gets no answer, so its failure says nothing and is not looked at.
 sub set_authentication {
-  my ($dns, $kind) = @_;
-  my $ignored =
-    error_of(sub { $dns->request(PATCH => '/v2/options', json => { HTTPAPI_Auth => $kind }) });
+  my ($dns, $has, $kind) = @_;
+  my $ignored = error_of(
+    sub {
+      return $dns->request(PATCH => '/v2/options', json => { HTTPAPI_Auth => $kind }) if $has->{v2};
+      my $config = $dns->request(GET => '/getconfig')->text;
+      $config =~ s/(<HTTPAPI\s[^>]*\bAuth=")\d+/$1$kind/;
+      return $dns->request(POST => '/updateconfig', form => { data => $config });
+    }
+  );
   return;
 }
 
 # A new client, once the listener is back, with the list of how it authenticated.
 sub client_after_restart {
-  my ($server) = @_;
+  my ($server, $path) = @_;
   for my $try (1 .. $RESTART_TRIES) {
     my $dns  = Local::Live->client($server);
     my $sent = Local::Live->authentication_log($dns);
-    return ($dns, $sent) if eval { $dns->request(GET => '/v2/zones') };
+    return ($dns, $sent) if eval { $dns->request(GET => $path) };
     sleep 1;
   }
   BAIL_OUT("$server->{name} does not answer after its authentication was changed");
   return;
 }
 
-# Only when asked for, and on servers with v2, where an option sets it: 1 is Basic, 2 is Digest.
+# Only when asked for, since it changes how the server is reached.
 sub answers_a_digest_challenge {
-  my ($server) = @_;
-  my %kind_of  = (Basic => 1, Digest => 2);
-  my ($dns)    = client_after_restart($server);
-  is($dns->request(GET => '/v2/options')->json->{HTTPAPI_Auth},
-    $kind_of{Basic}, 'the server asks for Basic')
-    or return;
+  my ($server, $has, $path) = @_;
+  my %kind_of = (Basic => 1, Digest => 2);
+  my ($dns) = client_after_restart($server, $path);
+  is(authentication($dns, $has), $kind_of{Basic}, 'the server asks for Basic') or return;
 
-  set_authentication($dns, $kind_of{Digest});
+  set_authentication($dns, $has, $kind_of{Digest});
   my $error = error_of(
     sub {
-      my ($digest, $sent) = client_after_restart($server);
+      my ($digest, $sent) = client_after_restart($server, $path);
       is_deeply($sent, [qw(none Digest)],
         'after the change, the challenge is Digest and the answer is accepted');
       my $wrong = Local::Live->client($server, password => 'not-the-password');
       like(
-        error_of(sub { $wrong->request(GET => '/v2/zones') }),
+        error_of(sub { $wrong->request(GET => $path) }),
         qr/status 401: the server refused/,
         'a wrong password is not'
       );
       $dns = $digest;
     }
   );
-  set_authentication($dns, $kind_of{Basic});
+  set_authentication($dns, $has, $kind_of{Basic});
   is($error, undef, 'nothing failed while the server asked for Digest');
 
-  my ($basic, $sent) = client_after_restart($server);
+  my ($basic, $sent) = client_after_restart($server, $path);
   is_deeply($sent, [qw(none Basic)], 'the server is back to Basic');
-  is($basic->request(GET => '/v2/options')->json->{HTTPAPI_Auth},
-    $kind_of{Basic}, 'and its option says so');
+  is(authentication($basic, $has), $kind_of{Basic}, 'and its settings say so');
   return;
 }
 
@@ -209,7 +226,8 @@ sub check_server {
   refuses_other_passwords($server, $path);
   takes_requests_without_a_body($dns, \%has);
   keeps_text($dns, \%has, $major);
-  answers_a_digest_challenge($server) if $has{v2} && $ENV{SDNSPLUS_TEST_SWITCH_AUTH};
+  answers_a_digest_challenge($server, \%has, $path)
+    if $major >= $FIRST_SWITCHED_BY_ITS_API && $ENV{SDNSPLUS_TEST_SWITCH_AUTH};
   return;
 }
 

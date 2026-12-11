@@ -49,17 +49,26 @@ disagree, this document follows the server.
 
 ## Authentication
 
-These statements were checked by hand with the module's transport and with `curl`, and are not
-in the fixtures, which were all recorded with Basic authentication.
+These statements were checked by hand with the module and with `curl`, and are not in the
+fixtures, which were all recorded with Basic authentication. `xt/live/10-transport.t` switches
+6.0, 8.0 and 9.1 to Digest and back when it is asked to.
 
 - 5.0 and 5.2 have Basic authentication and nothing else. From 5.3 on the server has an option
-  for it: none, Basic, Digest, or Integrated (NTLM or Kerberos). On 8.0 and 9.1 that option is
-  `HTTPAPI_Auth`, where 1 is Basic and 2 is Digest.
+  for it: none, Basic, Digest, or Integrated (NTLM or Kerberos). On 5.3 and 6.0 it is the
+  attribute `Auth` of the element `HTTPAPI` in the configuration, and on 8.0 and 9.1 the option
+  `HTTPAPI_Auth`: 1 is Basic and 2 is Digest.
 - The Basic challenge is `Basic realm="Simple DNS Plus"` on every version.
-- The Digest challenge of 8.0 and 9.1 is `Digest realm="Simple DNS Plus",
-  domain="http://host:8053//", qop="auth", nonce="...", opaque="12345678"`: plain MD5 with
-  `qop=auth`, which LWP and `curl` both answer correctly. Digest on 5.3 and 6.0, and Integrated
-  on any version, were not tried.
+- The Digest challenge is `Digest realm="Simple DNS Plus", domain="http://host:8053/",
+  qop="auth", nonce="...", opaque="12345678"` on 5.3, 6.0, 8.0 and 9.1, where `domain` is the
+  URL prefix of the server and a `/`: plain MD5 with `qop=auth`, which LWP and `curl` both
+  answer correctly. All of `xt/live` passes against 5.3 and 6.0 set to Digest.
+- **Integrated** is `Auth="3"` with `WinUser="true"` on 6.0, the only version it was looked at
+  on. The 401 then has two headers, `WWW-Authenticate: Negotiate` and `WWW-Authenticate: NTLM`,
+  and the user is a Windows account, not the user ID of the API. The module does not do either
+  and says so in its error. It was not tried further.
+- **No authentication** is any other value on 6.0: 0, 3 without `WinUser`, 4, 5, 6 and 8 were
+  tried, and the server kept each as it was written. Every request is then answered, with
+  credentials or without.
 - The user name is checked on every version, not only the password.
 - **5.0 and 5.2 authenticate the connection, not the request.** After one request with the
   right credentials, every later request on the same connection is answered, with no
@@ -68,9 +77,35 @@ in the fixtures, which were all recorded with Basic authentication.
   Apache does by default: after one authenticated request through it, 5.0 and 5.2 answered
   everybody. Such a proxy needs connection reuse turned off (`disablereuse=On` on Apache's
   `ProxyPass`) or its own access control.
-- Changing `HTTPAPI_Auth` with `PATCH /options` takes effect at once: the server restarts its
-  HTTP listener and **the request that made the change gets no answer**, only a dropped
-  connection. The change is made all the same.
+- Changing how the API is reached takes effect at once, through `PATCH /options` on 8.0 and
+  9.1 (`HTTPAPI_Auth`, `HTTPAPI_Prefix`, `HTTPAPI_EnableV1`) and through `updateconfig` on 6.0
+  (`Auth`, `Prefix`): the server restarts its HTTP listener and **the request that made the
+  change gets no answer**, only a dropped connection. The change is made all the same.
+  **5.3 stops altogether** when `updateconfig` changes `Auth`, twice out of two: the setting
+  is saved and is in force once the service is started again (see the last chapter).
+- `updateconfig` takes the whole configuration as `getconfig` gives it. 6.0 reads it from the
+  body of the request (`text/xml`) or from a form field called `data`; 5.3 reads the form
+  field only and answers 406 `Not acceptable` to the body. The answer is 200
+  `OK - Updated configuration`. The configuration holds the password of the API in a
+  reversible form.
+
+## HTTPS
+
+Checked by hand on 5.3, 6.0, 8.0 and 9.1, with a certificate that each test server signed for
+itself.
+
+- 5.0 and 5.2 listen on an address and a port of their own and have plain HTTP only: their
+  configuration is `<HTTPAPI Enabled IP Port Password>`.
+- 5.3 to 9.1 listen through Windows http.sys, on a URL prefix: `Prefix` in the configuration
+  of 5.3 and 6.0, the option `HTTPAPI_Prefix` on 8.0 and 9.1. A prefix that begins with
+  `https://` makes it HTTPS. Simple DNS Plus has no setting for the certificate: Windows
+  must have one bound to the port (`netsh http add sslcert ipport=0.0.0.0:8053 certhash=...
+  appid=...`). The port then answers HTTPS only.
+- Everything else is the same as over HTTP: all of `xt/live` passes over HTTPS against each of
+  the four versions.
+- LWP checks the certificate. One that it cannot check is "certificate verify failed", which
+  the module reports as a request that got no answer; `ssl_opts(SSL_ca_file => ...)` on the
+  module's user agent, or `PERL_LWP_SSL_CA_FILE` in the environment, names what to trust.
 
 ## Text outside ASCII
 
@@ -220,9 +255,12 @@ named:
   report the zone in a group that does not exist. v2 refuses the same with 400.
 - A suspended primary zone that is sent again is resumed by 5.2 and stays suspended on 6.0 and
   8.0. A secondary zone that is sent its `masterip` again is resumed on every version tried.
-- `data` for a secondary zone was not tried, and neither was `PUT .../masterfile` for one in
-  v2: changing the type of a zone is what stopped a server (see the last chapter). The module
-  asks what the zone is first and sends neither.
+- `data` for a secondary zone answers 200 on every version from 5.0 to 8.0 and **makes the zone
+  a primary one** with the records that were sent. In v2, `PUT .../masterfile` and
+  `PATCH .../records` for a secondary zone are 400 `Cannot update records for secondary zone`
+  on 8.0 and 9.1, and the zone stays as it was. `addrecord` to one is 406 `zone is not
+  primary`, from 5.2 to 8.0. The module asks what the zone is before it sends a zone file, and
+  refuses.
 - Every command that changes something works as a POST with a form: `updatezone` and
   `removezone` on every version, `suspendzone`, `resumezone` and the zone group commands from 5.2.
 
@@ -301,9 +339,9 @@ file of its target. Asking for the aliases of an alias returns the target.
   zone file is 404.
 - Each command is one change. Of several commands, the ones before a refused one are done.
 - `updatehost` without `data`, with empty `data`, or with data that is not an address removes
-  the host's addresses and answers 200. A mistyped address therefore deletes the record. This
-  was not tried on 9.1, where the v2 form of the request stops the server (see the last
-  chapter).
+  the host's addresses and answers 200. A mistyped address therefore deletes the record. The
+  v1 of 9.1, when it is switched on, does the same; it is the v2 form of the request that
+  stops that server (see the last chapter).
 - `updatehost` replaces the records of the type of the address and leaves the other type: a
   host that is given an IPv4 address keeps its AAAA records. Several A records become the one.
   Without `data` it removes the A and the AAAA records, and answers 200 when there were none.
@@ -566,7 +604,9 @@ are not understood: 400 `Host name is required`.
   **suspended** zone, which v1 updates. 8.0 does both, each through its own API.
 - A name that has a CNAME record: 400 `IP 192.0.2.7 in conflict`.
 - Removing the addresses of a host that has none is 204.
-- All of this is the same on 8.0 and 9.1. The same address twice in `ip` was not tried.
+- The same address twice in `ip` is 400 `IP 192.0.2.7 in conflict`, also when it is written in
+  two ways (`192.0.2.7,192.000.002.007`, or an IPv6 address in full and in short).
+- All of this is the same on 8.0 and 9.1.
 
 ### DNSSEC
 
@@ -668,14 +708,20 @@ it was restarted by hand. A client must never send them.
 | 8.0.110 | `PUT /v2/zones/{name}/masterfile` with an empty body |
 | 9.1.117 | `POST /v2/updatehost` with an `ip` that is not an address |
 | 8.0.110 | `PUT /v2/zones/{zone}` with `"Type":"Primary"` for a secondary zone that has no records |
+| 5.3.104 | `POST /updateconfig` with another `Auth` for the HTTP API |
 
 The last one was found with a zone that the same request had turned from primary to secondary a
 moment before, so it had never been transferred. The request got no answer, the zone was left as
 a primary zone with an empty zone file, and the service stopped at the next request. It was not
 tried again: not on 9.1, and not with a secondary zone that has records.
 
+The one of 5.3 is a failed answer: the server takes the new setting, restarts its listener and
+then cannot finish answering the request that asked (`Cannot close stream until all bytes are
+written`, says its error report). 6.0, 8.0 and 9.1 drop the connection at that point and go on.
+
 For the module this means: never send `OPTIONS`, never send an empty zone file, check addresses
-before sending them, and never ask for another type for a zone.
+before sending them, and never ask for another type for a zone. It has no method for
+`updateconfig`.
 
 ## Requests that destroy data
 
