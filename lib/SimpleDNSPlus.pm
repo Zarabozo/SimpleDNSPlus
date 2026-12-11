@@ -168,7 +168,8 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 
 Version 0.001. This is a development version: it finds out which server it is talking to,
 lists, makes, changes and removes its zones, reads and replaces a zone as a zone file,
-lists its zone groups, and sends any other request as it is told to.
+lists, adds, renames and removes its zone groups, and sends any other request as it is told
+to.
 
 =head1 SYNOPSIS
 
@@ -355,7 +356,8 @@ C<delete_zone>, C<suspend_zone> and C<resume_zone>.
 
 =item L<SimpleDNSPlus::Operations::ZoneGroups>
 
-The groups that zones are kept in: C<zone_groups>.
+The groups that zones are kept in: C<zone_groups>, C<add_zone_group>, C<rename_zone_group>
+and C<remove_zone_group>.
 
 =item L<SimpleDNSPlus::Operations::ZoneFiles>
 

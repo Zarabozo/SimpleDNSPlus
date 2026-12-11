@@ -15,12 +15,13 @@ use SimpleDNSPlus::Operations;
 # the error for an operation a server lacks.
 
 my @OPERATIONS = qw(
-  create_zone delete_zone resume_zone set_zone_file suspend_zone update_zone zone zone_file
-  zone_groups zone_state zones
+  add_zone_group create_zone delete_zone remove_zone_group rename_zone_group resume_zone
+  set_zone_file suspend_zone update_zone zone zone_file zone_groups zone_state zones
 );
 
 # What came after 5.0, with the version that brought it to the API v. 1.
-my %FIRST_V1_VERSION = map { $_ => '5.2' } qw(resume_zone suspend_zone zone_groups zone_state);
+my %FIRST_V1_VERSION = map { $_ => '5.2' }
+  qw(add_zone_group remove_zone_group rename_zone_group resume_zone suspend_zone zone_groups zone_state);
 
 sub error_of {
   my ($code) = @_;
@@ -156,6 +157,16 @@ subtest 'an operation the server does not have' => sub {
 
   for my $operation (qw(zone_state suspend_zone resume_zone)) {
     my $refused = error_of(sub { $dns->$operation('example.com') });
+    isa_ok($refused, 'SimpleDNSPlus::Error::Unsupported', "$operation on the same server");
+    is($refused->operation, $operation, 'names the operation');
+  }
+  my %change = (
+    add_zone_group    => sub { $dns->add_zone_group('Customers') },
+    rename_zone_group => sub { $dns->rename_zone_group(1, 'Customers') },
+    remove_zone_group => sub { $dns->remove_zone_group(1) },
+  );
+  for my $operation (sort keys %change) {
+    my $refused = error_of($change{$operation});
     isa_ok($refused, 'SimpleDNSPlus::Error::Unsupported', "$operation on the same server");
     is($refused->operation, $operation, 'names the operation');
   }
