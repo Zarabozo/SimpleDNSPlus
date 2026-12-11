@@ -279,7 +279,7 @@ SimpleDNSPlus::XML - Reader for the XML answers of the server
   use SimpleDNSPlus::XML;
 
   # <?xml version="1.0"?><zones><zone name="example.com" type="primary" group="0" />...
-  my $zones = SimpleDNSPlus::XML->parse($response->content);
+  my $zones = SimpleDNSPlus::XML->parse($response->bytes);
 
   for my $zone ($zones->children('zone')) {
     say $zone->attribute('name'), ' is ', $zone->attribute('type');
