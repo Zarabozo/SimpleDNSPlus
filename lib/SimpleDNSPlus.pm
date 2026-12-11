@@ -6,17 +6,29 @@ use warnings;
 
 use SimpleDNSPlus::API::V1;
 use SimpleDNSPlus::API::V2;
-use SimpleDNSPlus::Error::Invalid;
+use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Error::Unsupported;
 use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::Server;
 use SimpleDNSPlus::Transport;
 
+# The operations, which are most of this class's methods, are in these: one for each part of
+# the server. They are pieces of this class and not classes to make objects of, and every
+# name in them is taken as if it were written here.
+use parent qw(
+  SimpleDNSPlus::Operations::DNSSEC
+  SimpleDNSPlus::Operations::Hosts
+  SimpleDNSPlus::Operations::Records
+  SimpleDNSPlus::Operations::Server
+  SimpleDNSPlus::Operations::ZoneFiles
+  SimpleDNSPlus::Operations::ZoneGroups
+  SimpleDNSPlus::Operations::ZoneVersions
+  SimpleDNSPlus::Operations::Zones
+);
+
 our $VERSION = '0.001';
 
-my %API_CLASS      = (v1 => 'SimpleDNSPlus::API::V1', v2 => 'SimpleDNSPlus::API::V2');
-my %IS_ZONE_FILTER = map { $_ => 1 } qw(type group suspended account);
-my %IS_ZONE_TYPE   = map { $_ => 1 } qw(primary secondary);
+my $CHECK = 'SimpleDNSPlus::Arguments';
 
 sub new {
   my ($class, %arguments) = @_;
@@ -38,9 +50,12 @@ sub request {
 
 sub supports {
   my ($self, $operation) = @_;
-  _refuse('operation', 'Which operation? They are: ' . join ', ', SimpleDNSPlus::Operations->names)
-    if !defined $operation;
-  _refuse('operation', "There is no operation '$operation'")
+  $CHECK->refuse(
+    'operation',
+    'Which operation? They are: ' . join ', ',
+    SimpleDNSPlus::Operations->names
+  ) if !defined $operation;
+  $CHECK->refuse('operation', "There is no operation '$operation'")
     if !SimpleDNSPlus::Operations->is_known($operation);
 
   my $server = $self->{server};
@@ -49,29 +64,12 @@ sub supports {
   return $server->at_least($needed) ? 1 : 0;
 }
 
-sub zones {
-  my ($self, %filter) = @_;
-  my ($unknown) = grep { !$IS_ZONE_FILTER{$_} } sort keys %filter;
-  _refuse($unknown, "Unknown argument '$unknown'") if defined $unknown;
+# What follows is for the classes of the operations.
 
-  my ($type, $group) = @filter{qw(type group)};
-  _refuse('type', "'type' must be 'primary' or 'secondary': '$type'")
-    if defined $type && !$IS_ZONE_TYPE{ lc $type };
-  _refuse('group', "'group' must be the number of a zone group: '$group'")
-    if defined $group && $group !~ /\A\d+\z/;
-  $filter{type} = lc $type if defined $type;
-
-  return $self->_api_for('zones')->zones(%filter);
-}
-
-sub zone_groups {
-  my ($self) = @_;
-  return $self->_api_for('zone_groups')->zone_groups;
-}
-
-# The object that asks for an operation in the way the server understands.
-sub _api_for {
-  my ($self, $operation) = @_;
+# An operation is asked for in the way of the API in use: a class that has "zones" has a
+# "_v1_zones" and a "_v2_zones" for it.
+sub _perform {
+  my ($self, $operation, @arguments) = @_;
   my $server = $self->{server};
   if (!$self->supports($operation)) {
     SimpleDNSPlus::Error::Unsupported->throw(
@@ -79,16 +77,36 @@ sub _api_for {
       server_version => $server->version,
     );
   }
-  if (!$self->{asker}) {
-    my %parts = (transport => $self->{transport}, server => $server);
-    $self->{asker} = $API_CLASS{ $server->api }->new(%parts);
-  }
-  return $self->{asker};
+  my $way = join q{_}, q{}, $server->api, $operation;
+  return $self->$way(@arguments);
 }
 
-sub _refuse {
-  my ($argument, $message) = @_;
-  return SimpleDNSPlus::Error::Invalid->throw(message => $message, argument => $argument);
+sub _v1 {
+  my ($self) = @_;
+  $self->{v1} = SimpleDNSPlus::API::V1->new(transport => $self->{transport}) if !$self->{v1};
+  return $self->{v1};
+}
+
+sub _v2 {
+  my ($self) = @_;
+  $self->{v2} = SimpleDNSPlus::API::V2->new(transport => $self->{transport}) if !$self->{v2};
+  return $self->{v2};
+}
+
+sub _server_has {
+  my ($self, $version) = @_;
+  return $self->{server}->at_least($version);
+}
+
+# For an argument of an operation that the server has, when the argument is more than this
+# server can do.
+sub _refuse_unsupported {
+  my ($self, $operation, $argument, $needed) = @_;
+  return SimpleDNSPlus::Error::Unsupported->throw(
+    message        => "'$argument' of '$operation' needs $needed",
+    operation      => $operation,
+    server_version => $self->{server}->version,
+  );
 }
 
 1;
@@ -236,8 +254,8 @@ Which HTTP API the module is using with this server, C<v1> or C<v2>.
 
   if ($dns->supports('zone_groups')) { ... }
 
-True when the server has the operation, which is the name of one of the methods under
-L</OPERATIONS>. A method whose operation the server lacks dies with a
+True when the server has the operation, which is the name of one of the methods that
+L</OPERATIONS> lists. A method whose operation the server lacks dies with a
 L<SimpleDNSPlus::Error::Unsupported>; asking first avoids that.
 
 Dies with a L<SimpleDNSPlus::Error::Invalid> for a name that is not an operation.
@@ -270,60 +288,61 @@ its methods set up what L</new> has no argument for:
 
 =head1 OPERATIONS
 
-What can be asked of the server. Each of these works the same on every version that has
-it. They die with a L<SimpleDNSPlus::Error::Unsupported> on a version that does not, with a
-L<SimpleDNSPlus::Error::Invalid> for arguments that cannot be right, before anything is
-sent, and with the errors of L</request> when the server cannot be reached or refuses.
-
-=head2 zones
-
-  my @zones = $dns->zones;
-  my @zones = $dns->zones(type => 'secondary', group => 5, suspended => 0);
-
-The zones of the server, each as a hash reference:
-
-  { Name => 'example.com', Type => 'primary', Suspended => 0 }
-
-C<Name>, C<Type> (C<primary> or C<secondary>) and C<Suspended> (C<1> or C<0>) are always
-there. The rest is what the server's own list says about a zone, which depends on its API:
-through v. 2, C<IDN> for a zone whose name has characters outside ASCII (C<Name> is then
-its C<xn--> form); through v. 1, C<Group>, the number of its zone group or C<0>, and
-C<PrimaryIP> for a secondary zone.
-
-Without arguments it is every zone. Each argument given leaves only the zones that match:
+What can be asked of the server. Each operation is a method of this class, and works the
+same on every version of the server that has it. They are described where they are
+written, in a class for each part of the server:
 
 =over
 
-=item type
+=item L<SimpleDNSPlus::Operations::Zones>
 
-C<primary> or C<secondary>.
+The zones as a whole: C<zones>.
 
-=item group
+=item L<SimpleDNSPlus::Operations::ZoneGroups>
 
-The number of a zone group, or C<0> for the zones in none.
+The groups that zones are kept in: C<zone_groups>.
 
-=item suspended
+=item L<SimpleDNSPlus::Operations::ZoneFiles>
 
-True for the suspended zones only, false for the others only.
+=item L<SimpleDNSPlus::Operations::Records>
 
-=item account
+=item L<SimpleDNSPlus::Operations::Hosts>
 
-The zones of an account. Only through the API v. 2: on an earlier server it is a
-L<SimpleDNSPlus::Error::Unsupported>.
+=item L<SimpleDNSPlus::Operations::ZoneVersions>
+
+=item L<SimpleDNSPlus::Operations::DNSSEC>
+
+=item L<SimpleDNSPlus::Operations::Server>
+
+The places of what is still to come: a zone as a zone file, its records one by one, the
+address of a host name, the stored versions of a zone, its DNSSEC keys, and the server
+itself.
 
 =back
 
-Every version has this operation. Versions before 5.2 cannot suspend a zone, so none is.
+Those classes are pieces of this one, in files of their own: their methods are called on
+the object that L</new> returns, and nowhere else.
 
-=head2 zone_groups
+Every operation fails in the same ways:
 
-  my @groups = $dns->zone_groups;
+=over
 
-The zone groups of the server, each as a hash reference:
+=item *
 
-  { ID => 5, Name => 'Customers' }
+With a L<SimpleDNSPlus::Error::Unsupported> on a version of the server that does not have
+it, and for an argument that asks more than that version can do. L</supports> tells
+beforehand.
 
-Simple DNS Plus 5.2 and later. Version 5.3 writes the names in lower case.
+=item *
+
+With a L<SimpleDNSPlus::Error::Invalid> for arguments that cannot be right, before anything
+is sent.
+
+=item *
+
+With the errors of L</request> when the server cannot be reached or refuses.
+
+=back
 
 =head1 ERRORS
 

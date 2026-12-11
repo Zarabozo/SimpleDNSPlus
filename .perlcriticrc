@@ -10,9 +10,13 @@ program-extensions = .pl .t
 [Subroutines::RequireArgUnpacking]
 short_subroutine_statements = 1
 
-# Each error class answers this for the base class, which is the one that calls it.
+# Each error class answers _default_message for the base class, which is the one that calls
+# it. The others are what SimpleDNSPlus has for the classes of its operations, which are
+# pieces of it in files of their own. And those classes have a _v1_ and a _v2_ method for
+# each operation, which SimpleDNSPlus calls by a name it puts together.
 [Subroutines::ProhibitUnusedPrivateSubroutines]
-allow = _default_message
+allow = _default_message _perform _v1 _v2 _server_has _refuse_unsupported
+private_name_regex = _(?!v[12]_)\w+
 
 # The default list without "record", which is the DNS word here and can mean nothing else.
 [NamingConventions::ProhibitAmbiguousNames]
