@@ -100,7 +100,9 @@ on every version:
   parameters in the URL and the rest in the form.
 - POST with no body works for commands without parameters.
   From 5.3 on it must carry `Content-Length: 0`: http.sys answers 411 (Length Required) to a POST
-  without a length. 5.0 and 5.2 accept it either way.
+  without a length. 5.0 and 5.2 accept it either way. The same goes for a POST whose form is
+  empty, which a client library may send with a `Content-Type` and no length (LWP does):
+  `POST /clearcache` answered 411 on 5.3 and 6.0 until it said `Content-Length: 0`.
 - The command name is not case sensitive (`/ZONELIST` works).
 - `/zonelist/` (trailing slash) is 404 on 5.0 and 5.2 and works from 5.3 on.
 - Zone names are not case sensitive, and a trailing dot is accepted.
@@ -374,7 +376,7 @@ written without the `/v2` prefix.
 
 | Request | Does | Answer |
 |---|---|---|
-| `GET /statistics` | what v1 `status` returns | `{Sections:[{ID,Text,Items:[{ID,Text,Value,ValueText?}]}]}` |
+| `GET /statistics` | what v1 `status` returns | `{Sections:[{ID,Text,Items:[{ID,Text,Value,ValueText?}]}],ReqPerSec:[60 numbers]}` |
 | `GET /options`, `PATCH /options` | reads every server option, changes the ones sent | object of about 100 keys, a few of them lists; 204 |
 | `GET /ipblock`, `PUT /ipblock` | IP blocking rules | `{AutoBlock:{...},Blocked:[],Trusted:[]}` |
 | `GET /plugins`, `PUT /plugins`, `GET /plugins/{id}/state` | plug-in instances | `{Instances:[]}` plus `First` on 8.0 or `LocalZones` on 9.1 |
@@ -492,6 +494,19 @@ are not understood: 400 `Host name is required`.
 
 `PATCH /options` answers 204 for an option name that does not exist. `HTTPAPI_Password` and
 `Remote_Password` come back in a reversible form; the fixtures have them blanked.
+
+`PATCH /options` is a JSON merge patch: only what is sent changes. `PUT /ipblock` and
+`PUT /plugins` replace everything, and sending back what `GET` gave answers 204 and changes
+nothing. What these three do with a value of the wrong JSON type (`1` for `true`, `"53"` for
+`53`) was not tried, on purpose: the module writes each value in the type the server has it in
+and never sends another.
+
+### Statistics
+
+The sections are the same on every version and in both APIs (`general`, `InReq`, `DropReq`,
+`OutResp`, `OutReq`, `InResp`); the items in them are not (27 to 35 of them, by version). On
+8.0 the XML of v1 and the JSON of v2 have the same sections and items. Every `value` seen was
+a whole number. `ReqPerSec` is only in v2.
 
 ### Errors
 
