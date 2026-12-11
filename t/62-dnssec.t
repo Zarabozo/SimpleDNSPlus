@@ -249,7 +249,7 @@ sub run {
   return;
 }
 
-# 8.0 has the API v. 2 as well, and a recording once it is made.
+# 8.0 has the API v. 2 as well, and a recording of it.
 for my $name (grep { -e "t/fixtures/capture/$_/$RECORDING" } Local::Replay->servers) {
   subtest "through the API v2 of $name" => sub { run($name) };
 }
