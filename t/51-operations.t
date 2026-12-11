@@ -185,7 +185,7 @@ subtest 'supports, on every recorded server' => sub {
 # go unnoticed. 8.0 is the one server with both APIs, and has to have them all.
 subtest 'the server with both APIs has a recording of every area through each' => sub {
   my @areas = qw(
-    dnssec-v2 records-v1 records-v2 server-v1 server-v2 zone-files-v1 zone-files-v2
+    dnssec-v2 hosts-v1 hosts-v2 records-v1 records-v2 server-v1 server-v2 zone-files-v1 zone-files-v2
     zone-groups-v1 zone-groups-v2 zone-versions-v1 zone-versions-v2 zones-v1 zones-v2
   );
   my @recorded = sort map { /-module-(.+)[.]json\z/ } glob 't/fixtures/capture/8.0/*-module-*.json';
