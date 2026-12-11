@@ -25,6 +25,7 @@ use IO::Handle   ();
 
 use Capture::Module::ZoneFiles  ();
 use Capture::Module::DNSSEC     ();
+use Capture::Module::Records    ();
 use Capture::Module::Server     ();
 use Capture::Module::ZoneGroups ();
 use Capture::Module::Zones      ();
@@ -38,6 +39,7 @@ our $VERSION = '0.001';
 my %MODULE_AREA = (
   'zone-files'  => \&Capture::Module::ZoneFiles::run,
   'dnssec'      => \&Capture::Module::DNSSEC::run,
+  'records'     => \&Capture::Module::Records::run,
   'server'      => \&Capture::Module::Server::run,
   'zone-groups' => \&Capture::Module::ZoneGroups::run,
   'zones'       => \&Capture::Module::Zones::run,
