@@ -3,7 +3,8 @@
 A Perl client for the HTTP API of [Simple DNS Plus](https://simpledns.plus/), the DNS server
 for Windows. The module itself runs on any platform.
 
-**Status: in development. The module does nothing yet and is not on CPAN.**
+**Status: in development, and not on CPAN yet. The operations are written and tested against
+every server version; the documentation for users and the first release are what is left.**
 
 ## What it will do
 
