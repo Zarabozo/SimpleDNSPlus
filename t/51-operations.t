@@ -15,9 +15,14 @@ use SimpleDNSPlus::Operations;
 # the error for an operation a server lacks.
 
 my @OPERATIONS = qw(
-  add_zone_group create_zone delete_zone remove_zone_group rename_zone_group resume_zone
-  set_zone_file suspend_zone update_zone zone zone_file zone_groups zone_state zones
+  add_zone_group clear_cache create_zone delete_zone ip_block options plugin_state plugins
+  remove_zone_group rename_zone_group resume_zone set_ip_block set_options set_plugins
+  set_zone_file statistics suspend_zone update_zone zone zone_file zone_groups zone_state zones
 );
+
+# What only the API v. 2 has.
+my %IS_V2_ONLY =
+  map { $_ => 1 } qw(ip_block options plugin_state plugins set_ip_block set_options set_plugins);
 
 # What came after 5.0, with the version that brought it to the API v. 1.
 my %FIRST_V1_VERSION = map { $_ => '5.2' }
@@ -29,7 +34,7 @@ sub error_of {
   return $error;
 }
 
-subtest 'the table' => sub {
+sub the_table {
   is_deeply([SimpleDNSPlus::Operations->names], \@OPERATIONS, 'the operations, sorted');
   ok(SimpleDNSPlus::Operations->is_known('zones'),           'a name in it is known');
   ok(!SimpleDNSPlus::Operations->is_known('zonefile'),       'another is not');
@@ -37,12 +42,21 @@ subtest 'the table' => sub {
 
   for my $operation (@OPERATIONS) {
     my %expected = (v1 => $FIRST_V1_VERSION{$operation}, v2 => undef);
-    for my $api (qw(v1 v2)) {
+    for my $api (grep { $_ eq 'v2' || !$IS_V2_ONLY{$operation} } qw(v1 v2)) {
       is(SimpleDNSPlus::Operations->needed_version($operation, $api),
         $expected{$api}, "$operation through $api needs " . ($expected{$api} // 'only that API'));
     }
+    is(SimpleDNSPlus::Operations->is_in_api($operation, 'v2'), 1, "$operation is in the API v. 2");
+    is(
+      SimpleDNSPlus::Operations->is_in_api($operation, 'v1'),
+      $IS_V2_ONLY{$operation} ? 0 : 1,
+      "$operation in the API v. 1, or not"
+    );
   }
-};
+  return;
+}
+
+subtest 'the table' => \&the_table;
 
 subtest 'declaring operations' => sub {
   my $error =
@@ -65,9 +79,51 @@ subtest 'declaring operations' => sub {
   );
 };
 
-subtest 'every operation can be asked for, in both ways' => sub {
-  can_ok('SimpleDNSPlus', $_, "_v1_$_", "_v2_$_") for @OPERATIONS;
-};
+sub ways_of_every_operation {
+  for my $operation (@OPERATIONS) {
+    can_ok('SimpleDNSPlus', $operation, "_v2_$operation");
+    is(
+      SimpleDNSPlus->can("_v1_$operation") ? 1 : 0,
+      $IS_V2_ONLY{$operation}              ? 0 : 1,
+      "$operation through the API v. 1, or not"
+    );
+  }
+  return;
+}
+
+subtest 'every operation can be asked for, in each way it has' => \&ways_of_every_operation;
+
+sub one_api_alone {
+  SimpleDNSPlus::Operations->declare(only_in_v1_in_this_test => { v1 => '5.2' });
+  ok(!SimpleDNSPlus::Operations->is_in_api('only_in_v1_in_this_test', 'v2'), 'can be declared');
+
+  my ($old,    $old_requests) = Local::Canned->client(['nobody is there'], server_version => '6.0');
+  my ($forced, $forced_requests) =
+    Local::Canned->client(['nobody is there'], server_version => '9.1', api => 'v1');
+  my ($new, $new_requests) = Local::Canned->client(['nobody is there'], server_version => '9.1');
+  my %client = ('before the API v. 2' => $old, 'told to use the API v. 1' => $forced);
+  for my $which (sort keys %client) {
+    my $dns = $client{$which};
+    is($dns->supports('options'), 0, "a client $which does not support what only v. 2 has");
+    my $error = error_of(sub { $dns->options });
+    isa_ok($error, 'SimpleDNSPlus::Error::Unsupported', 'and asking anyway');
+    is($error->operation, 'options', 'names the operation');
+    is(
+      $error->message,
+      q{'options' is only in the API v. 2 of Simple DNS Plus},
+      'and says where it is'
+    );
+  }
+  is($forced->supports('statistics'),           1, 'what both have is still there');
+  is($old->supports('only_in_v1_in_this_test'), 1, 'what only v. 1 has is there through v. 1');
+  is($new->supports('only_in_v1_in_this_test'), 0, 'and is not through v. 2');
+  is($new->supports('options'),                 1, 'where what only v. 2 has is');
+  is(@{$old_requests} + @{$forced_requests} + @{$new_requests},
+    0, 'nothing was asked for any of this');
+  return;
+}
+
+subtest 'an operation that one API alone has' => \&one_api_alone;
 
 # The operations are in classes of their own that SimpleDNSPlus is made of, and a name that
 # two of them had would be the one of whichever comes first.
@@ -104,9 +160,11 @@ subtest 'the classes of the operations' => sub {
 
 subtest 'supports, on every recorded server' => sub {
   for my $name (qw(5.0 5.2 5.3 6.0 8.0 9.1)) {
-    my $dns = Local::Replay->new(server => $name)->client;
+    my $dns    = Local::Replay->new(server => $name)->client;
+    my $has_v2 = $name =~ /\A[89]/;
     for my $operation (@OPERATIONS) {
       my $expected = $name eq '5.0' && $FIRST_V1_VERSION{$operation} ? 0 : 1;
+      $expected = 0 if $IS_V2_ONLY{$operation} && !$has_v2;
       is($dns->supports($operation), $expected, "$name: $operation " . ($expected ? 'yes' : 'no'));
     }
   }

@@ -39,8 +39,14 @@ sub is_known {
   return exists $FIRST_VERSION{$operation} ? 1 : 0;
 }
 
-# The version a server must be for an operation to be there in an API, or nothing when
-# every server with that API has it, which spares finding out the version.
+# An operation that only one of the APIs has is declared with that one alone.
+sub is_in_api {
+  my ($class, $operation, $api) = @_;
+  return exists $FIRST_VERSION{$operation}{$api} ? 1 : 0;
+}
+
+# The version a server must be for an operation to be there in an API that has it, or
+# nothing when every server with that API has it, which spares finding out the version.
 sub needed_version {
   my ($class, $operation, $api) = @_;
   my $first = $FIRST_VERSION{$operation}{$api};
@@ -86,8 +92,13 @@ loaded, and L<SimpleDNSPlus> loads them all, so the table is whole once that mod
   );
 
 Adds operations to the table: for each name, the first version of the server that has it
-in the API v. 1 and in the API v. 2. It dies for a name that is already there, which is how
-two classes are kept from offering the same operation.
+in the API v. 1 and in the API v. 2. An operation that only one of them has is declared
+with that one alone:
+
+  SimpleDNSPlus::Operations->declare(options => { v2 => '8.0' });
+
+It dies for a name that is already there, which is how two classes are kept from offering
+the same operation.
 
 =head2 names
 
@@ -100,12 +111,20 @@ L<SimpleDNSPlus>.
 
 True when that is the name of an operation.
 
+=head2 is_in_api
+
+  SimpleDNSPlus::Operations->is_in_api('options', 'v1');    # 0
+
+True when that API (C<v1> or C<v2>) has the operation in some version of the server. The
+operation must be a known one.
+
 =head2 needed_version
 
   my $needed = SimpleDNSPlus::Operations->needed_version($operation, $api);
 
 The first version of the server that has the operation in that API (C<v1> or C<v2>), or
-C<undef> when every server with that API has it. The operation must be a known one.
+C<undef> when every server with that API has it. The operation must be a known one, and
+one that the API has.
 
 =head1 SEE ALSO
 
