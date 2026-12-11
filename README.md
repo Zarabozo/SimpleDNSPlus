@@ -74,7 +74,7 @@ one area alone.
 | `SDNSPLUS_TEST_SERVERS` | A `name=url` for each server, with spaces between them: `5.0=http://192.0.2.10:8053 9.1=http://192.0.2.11:8053` |
 | `SDNSPLUS_TEST_USER` | The user name of the HTTP API, the same on every server |
 | `SDNSPLUS_TEST_PASS` | Its password |
-| `SDNSPLUS_TEST_SWITCH_AUTH` | Optional. When true, servers with the v2 API are switched to Digest authentication and back to Basic |
+| `SDNSPLUS_TEST_SWITCH_AUTH` | Optional. When true, the servers from 6.0 on are switched to Digest authentication and back to Basic |
 
 ```
 prove -lr xt/live
