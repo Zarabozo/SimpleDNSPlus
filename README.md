@@ -59,6 +59,10 @@ every supported version answered to some two thousand requests, recorded by
 `tools/capture.pl`, and `t/lib/Local/Replay.pm` gives a test a client that gets those answers
 back.
 
+The `module-*` recordings are of the module itself: `tools/capture.pl --only module` has it
+carry out its operations on each server and keeps every request it sends with the answer it
+gets, so those tests run on exactly what the module asks.
+
 ### Tests against real servers
 
 `xt/live` sends real requests, and is skipped unless the environment says where to:
@@ -74,8 +78,8 @@ back.
 prove -lr xt/live
 ```
 
-These tests create and delete zones under `sdnsplus-live.test`, so run them only against
-servers where that does no harm.
+These tests create and delete zones under `sdnsplus-live.test` and a zone group called
+`sdnsplus-live`, so run them only against servers where that does no harm.
 
 ## License
 

@@ -3,6 +3,7 @@ use warnings;
 
 use lib 't/lib';
 
+use B ();
 use Local::Canned;
 use Local::Replay;
 use Test::More;
@@ -13,7 +14,12 @@ use SimpleDNSPlus::Operations;
 # The table of what each server version can do, and what is done with it: supports() and
 # the error for an operation a server lacks.
 
-my @OPERATIONS = qw(zone_groups zones);
+my @OPERATIONS = qw(
+  create_zone delete_zone resume_zone suspend_zone update_zone zone zone_groups zone_state zones
+);
+
+# What came after 5.0, with the version that brought it to the API v. 1.
+my %FIRST_V1_VERSION = map { $_ => '5.2' } qw(resume_zone suspend_zone zone_groups zone_state);
 
 sub error_of {
   my ($code) = @_;
@@ -24,31 +30,81 @@ sub error_of {
 subtest 'the table' => sub {
   is_deeply([SimpleDNSPlus::Operations->names], \@OPERATIONS, 'the operations, sorted');
   ok(SimpleDNSPlus::Operations->is_known('zones'),           'a name in it is known');
-  ok(!SimpleDNSPlus::Operations->is_known('zone'),           'another is not');
+  ok(!SimpleDNSPlus::Operations->is_known('zonefile'),       'another is not');
   ok(!SimpleDNSPlus::Operations->is_known('needed_version'), 'nor is a method of the table itself');
 
-  my %needed = (zones => { v1 => undef, v2 => undef }, zone_groups => { v1 => '5.2', v2 => undef });
   for my $operation (@OPERATIONS) {
+    my %expected = (v1 => $FIRST_V1_VERSION{$operation}, v2 => undef);
     for my $api (qw(v1 v2)) {
-      my $expected = $needed{$operation}{$api};
       is(SimpleDNSPlus::Operations->needed_version($operation, $api),
-        $expected, "$operation through $api needs " . ($expected // 'only that API'));
+        $expected{$api}, "$operation through $api needs " . ($expected{$api} // 'only that API'));
     }
   }
 };
 
+subtest 'declaring operations' => sub {
+  my $error =
+    eval { SimpleDNSPlus::Operations->declare(zones => { v1 => '5.0', v2 => '8.0' }); 1 }
+    ? undef
+    : $@;
+  like(
+    $error,
+    qr/\AThe operation 'zones' is declared twice at /,
+    'one that is there already is refused'
+  );
+
+  my %first = (v1 => '6.0', v2 => '8.0');
+  SimpleDNSPlus::Operations->declare(only_in_this_test => \%first);
+  $first{v1} = '9.9';
+  is(
+    SimpleDNSPlus::Operations->needed_version('only_in_this_test', 'v1'),
+    '6.0',
+    'the table keeps what it was given, whatever becomes of it'
+  );
+};
+
 subtest 'every operation can be asked for, in both ways' => sub {
-  for my $operation (SimpleDNSPlus::Operations->names) {
-    can_ok($_, $operation) for qw(SimpleDNSPlus SimpleDNSPlus::API::V1 SimpleDNSPlus::API::V2);
+  can_ok('SimpleDNSPlus', $_, "_v1_$_", "_v2_$_") for @OPERATIONS;
+};
+
+# The operations are in classes of their own that SimpleDNSPlus is made of, and a name that
+# two of them had would be the one of whichever comes first.
+sub subs_defined_in {
+  my ($class) = @_;
+  my $stash = \%main::;
+  $stash = \%{ $stash->{"${_}::"} } for split /::/, $class;
+  my @names;
+  for my $name (sort keys %{$stash}) {
+
+    # Perl keeps a sub that nothing has looked up by name yet without a glob around it.
+    my $entry = $stash->{$name};
+    my $code  = ref $entry eq 'CODE' ? $entry : ref \$entry eq 'GLOB' ? *{$entry}{CODE} : undef;
+    push @names, $name if $code && B::svref_2object($code)->GV->STASH->NAME eq $class;
   }
+  return @names;
+}
+
+subtest 'the classes of the operations' => sub {
+  my @classes = @SimpleDNSPlus::ISA;
+  is(scalar(grep { !/\ASimpleDNSPlus::Operations::\w+\z/ } @classes),
+    0, 'are what SimpleDNSPlus is made of');
+  ok(scalar(grep { $_ eq 'SimpleDNSPlus::Operations::Zones' } @classes),
+    'with the one of the zones among them');
+
+  my %defined_in;
+  for my $class ('SimpleDNSPlus', @classes) {
+    push @{ $defined_in{$_} }, $class for subs_defined_in($class);
+  }
+  ok($defined_in{zones} && $defined_in{_perform}, 'their methods were found');
+  my @twice = grep { @{ $defined_in{$_} } > 1 } sort keys %defined_in;
+  is_deeply([map { "$_ in @{ $defined_in{$_} }" } @twice], [], 'no name is defined in two of them');
 };
 
 subtest 'supports, on every recorded server' => sub {
-  my %without = ('5.0' => { zone_groups => 1 });
   for my $name (qw(5.0 5.2 5.3 6.0 8.0 9.1)) {
     my $dns = Local::Replay->new(server => $name)->client;
     for my $operation (@OPERATIONS) {
-      my $expected = $without{$name}{$operation} ? 0 : 1;
+      my $expected = $name eq '5.0' && $FIRST_V1_VERSION{$operation} ? 0 : 1;
       is($dns->supports($operation), $expected, "$name: $operation " . ($expected ? 'yes' : 'no'));
     }
   }
@@ -69,14 +125,15 @@ subtest 'supports asks the server only for what it has to know' => sub {
 
 subtest 'supports wants the name of an operation' => sub {
   my ($dns) = Local::Canned->client(['nobody is there'], server_version => '8.0');
-  my $error = error_of(sub { $dns->supports('zone') });
+  my $error = error_of(sub { $dns->supports('zonefile') });
   isa_ok($error, 'SimpleDNSPlus::Error::Invalid', 'an unknown name');
-  is($error->argument, 'operation',                     'names the argument');
-  is($error->message,  q{There is no operation 'zone'}, 'and says so');
+  is($error->argument, 'operation',                         'names the argument');
+  is($error->message,  q{There is no operation 'zonefile'}, 'and says so');
 
   $error = error_of(sub { $dns->supports });
   isa_ok($error, 'SimpleDNSPlus::Error::Invalid', 'no name');
-  is($error->message, 'Which operation? They are: zone_groups, zones', 'lists them');
+  my ($listed) = $error->message =~ /\AWhich operation[?] They are: (.*)\z/;
+  is_deeply([split /, /, $listed], [SimpleDNSPlus::Operations->names], 'lists them');
 };
 
 subtest 'an operation the server does not have' => sub {
@@ -95,6 +152,13 @@ subtest 'an operation the server does not have' => sub {
   is($error->line, $line, 'at the line that asked');
   is_deeply([map { $_->uri->path } $replay->requests],
     ['/v2/statistics'], 'and the server was not asked for it');
+
+  for my $operation (qw(zone_state suspend_zone resume_zone)) {
+    my $refused = error_of(sub { $dns->$operation('example.com') });
+    isa_ok($refused, 'SimpleDNSPlus::Error::Unsupported', "$operation on the same server");
+    is($refused->operation, $operation, 'names the operation');
+  }
+  is(scalar($replay->requests), 1, 'and none of them is sent');
 };
 
 done_testing;

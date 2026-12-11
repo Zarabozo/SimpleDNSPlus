@@ -4,22 +4,30 @@ use 5.014;
 use strict;
 use warnings;
 
+use Carp ();
+
 our $VERSION = '0.001';
 
 # Where each operation can be asked for: the first version of the server that has it in
-# each API. The APIs themselves say the rest: SimpleDNSPlus::API::V1 and ::V2 have a method
-# of the same name for every operation their column has here.
+# each API. The classes under SimpleDNSPlus::Operations declare their own as they are
+# loaded, next to the code that asks for them.
 #
 # A server does not say that it lacks a command. In v1 the answer is a 404, the same as for
 # a zone that does not exist, so this table is the only way to tell the two apart. It
 # comes from docs/api-by-version.md, which comes from the servers.
-my %FIRST_VERSION = (
-  zone_groups => { v1 => '5.2', v2 => '8.0' },
-  zones       => { v1 => '5.0', v2 => '8.0' },
-);
+my %FIRST_VERSION;
 
 # The first version of the server that has each API at all.
 my %FIRST_WITH_API = (v1 => '5.0', v2 => '8.0');
+
+sub declare {
+  my ($class, %first_version) = @_;
+  for my $operation (sort keys %first_version) {
+    Carp::croak("The operation '$operation' is declared twice") if $FIRST_VERSION{$operation};
+    $FIRST_VERSION{$operation} = { %{ $first_version{$operation} } };
+  }
+  return;
+}
 
 sub names {
   my @names = sort keys %FIRST_VERSION;
@@ -51,6 +59,8 @@ SimpleDNSPlus::Operations - Which server versions have each operation
 
 =head1 SYNOPSIS
 
+  use SimpleDNSPlus;
+
   my @operations = SimpleDNSPlus::Operations->names;
 
   my $needed = SimpleDNSPlus::Operations->needed_version('zone_groups', 'v1');    # 5.2
@@ -61,7 +71,23 @@ The table behind L<SimpleDNSPlus/supports>: for each operation of L<SimpleDNSPlu
 first version of Simple DNS Plus that has it in each of its two HTTP APIs. It is data, made
 from what the servers themselves answered, and asks nothing of a server.
 
+The operations themselves are in the classes under this name, one for each part of the
+server: L<SimpleDNSPlus::Operations::Zones>, L<SimpleDNSPlus::Operations::ZoneGroups> and the
+others that L<SimpleDNSPlus/OPERATIONS> lists. Each declares its operations here when it is
+loaded, and L<SimpleDNSPlus> loads them all, so the table is whole once that module is.
+
 =head1 METHODS
+
+=head2 declare
+
+  SimpleDNSPlus::Operations->declare(
+    zones       => { v1 => '5.0', v2 => '8.0' },
+    zone_groups => { v1 => '5.2', v2 => '8.0' },
+  );
+
+Adds operations to the table: for each name, the first version of the server that has it
+in the API v. 1 and in the API v. 2. It dies for a name that is already there, which is how
+two classes are kept from offering the same operation.
 
 =head2 names
 

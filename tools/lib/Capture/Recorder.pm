@@ -53,7 +53,14 @@ sub new {
   return bless $self, $class;
 }
 
-sub name { my ($self) = @_; return $self->{name} }
+sub name    { my ($self) = @_; return $self->{name} }
+sub verbose { my ($self) = @_; return $self->{verbose} }
+
+# What a client of the module needs to reach the same server.
+sub client_arguments {
+  my ($self) = @_;
+  return (url => $self->{base}, username => $self->{user}, password => $self->{pass});
+}
 
 # Starts a new fixture file; the exchanges recorded so far are written to the previous one.
 # Files are numbered in the order their groups begin. A group given a number of its own
@@ -134,6 +141,25 @@ sub request {
   push @{ $self->{exchanges} }, { label => $label, request => \%sent, response => $answer };
   $self->_server_gone($method, $uri, $response, $answer) if $gone;
   return $response;
+}
+
+# Keeps an exchange that something else had with the server: the module itself, when it is
+# what the module asks that is being recorded.
+sub keep {
+  my ($self, $label, $request, $response) = @_;
+  my $uri = $request->uri;
+  say sprintf '  %-4s %-6s %-60s %s', $self->{name}, $request->method, $uri->path_query,
+    $response->code
+    if $self->{verbose};
+  my %sent = (method => $request->method, target => $self->_sanitize($uri->path_query));
+  my $body = $request->content;
+  if (length $body) {
+    $sent{type} = scalar $request->content_type;
+    $sent{body} = $self->_sanitize(Encode::decode('UTF-8', $body));
+  }
+  my $answer = $self->_response_record($response);
+  push @{ $self->{exchanges} }, { label => $label, request => \%sent, response => $answer };
+  return;
 }
 
 # With a recovery time, waits for the service to be restarted (by hand, or by the Windows
