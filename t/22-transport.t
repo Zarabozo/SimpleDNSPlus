@@ -765,7 +765,8 @@ subtest 'an authentication the module does not have' => sub {
   );
 
   is(
-    refusal_from(asking_for('Bearer realm="the api, version 2", error="invalid_token"'), %admin)->message,
+    refusal_from(asking_for('Bearer realm="the api, version 2", error="invalid_token"'), %admin)
+      ->message,
     "${start}the server asks for Bearer$only",
     'the parameters of a challenge are not taken for more of them'
   );
