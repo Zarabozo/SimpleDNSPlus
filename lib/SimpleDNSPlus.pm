@@ -277,7 +277,9 @@ The version is in the C<Server> header of the answer. Where something between th
 and the server has replaced that header, there is a second way to find out: see
 L</BEHIND A REVERSE PROXY>.
 
-What each server version does is described in F<docs/api-by-version.md> in the repository.
+L<SimpleDNSPlus::Compatibility> says what works on which version, what the module does
+where a version cannot, and what stays different between them. What each version itself
+answers is described in F<docs/api-by-version.md> in the repository.
 
 =head1 METHODS
 
@@ -380,8 +382,9 @@ its methods set up what L</new> has no argument for:
 =head1 OPERATIONS
 
 What can be asked of the server. Each operation is a method of this class, and works the
-same on every version of the server that has it. They are described where they are
-written, in a class for each part of the server:
+same on every version of the server that has it: L<SimpleDNSPlus::Compatibility> has the
+table of which version has which. They are described where they are written, in a class
+for each part of the server:
 
 =over
 
