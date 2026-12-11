@@ -629,15 +629,15 @@ the last number of that record when it has none either.
 =head1 THE TTL OF A RECORD
 
 A record that is added with no C<TTL> is given one by the server, and not the same by every
-version. 5.0 to 6.0 gave such a record the TTL that the zone file of the zone begins with,
-its C<$TTL>. A 9.1 gave it the C<DefaultTTL> of the settings of the zone, which was 10800
-seconds for a zone made of a zone file, whatever the C<$TTL> of that file. Give a C<TTL>
-where it matters.
+version. Through the API v. 1, 5.0 to 8.0 gave such a record the TTL that the zone file of
+the zone begins with, its C<$TTL>. Through the API v. 2, 8.0 and 9.1 gave it the
+C<DefaultTTL> of the settings of the zone, which was 10800 seconds for a zone made of a zone
+file, whatever the C<$TTL> of that file. Give a C<TTL> where it matters.
 
 The records of one name and type are meant to have the same TTL, and a server answers a DNS
-query with one TTL for all of them whatever each was given: 5.0 to 6.0 were seen to answer
-with the lowest, and 9.1 with the one of the first record. The zone file that a 6.0 or a
-9.1 writes has only one TTL for them, so L</records> through the API v. 1, which reads that
+query with one TTL for all of them whatever each was given: 5.0 to 8.0 were seen to answer
+with the lowest, and 9.1 with the one of the first record. The zone file that 6.0 and later
+write has only one TTL for them, so L</records> through the API v. 1, which reads that
 file, can return another TTL than the one a record was added with. Through the API v. 2, it
 returns what each record was given.
 

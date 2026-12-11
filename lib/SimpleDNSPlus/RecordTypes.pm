@@ -25,7 +25,7 @@ my %FIRST_VERSION_WITH = (
 
   (map { $_ => '9.1' } qw(HTTPS SVCB)),
 
-  # 6.0 drops these and 9.1 keeps them. They were not tried on 8.0.
+  # 6.0 and 8.0 drop these and 9.1 keeps them.
   (map { $_ => '9.1' } qw(CERT DNSKEY RRSIG)),
 );
 
@@ -74,8 +74,6 @@ one was sent to a test server of every version from 5.0 to 9.1 and the zone was 
   5.3   TLSA
   6.0   CAA
   9.1   CERT DNSKEY HTTPS RRSIG SVCB
-
-CERT, DNSKEY and RRSIG were not tried on 8.0, which may keep them too.
 
 No version kept the records that were sent of the other types that were tried: ALIAS, APL,
 CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG,

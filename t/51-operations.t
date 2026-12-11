@@ -17,9 +17,10 @@ use SimpleDNSPlus::Operations;
 my @OPERATIONS = qw(
   add_record add_zone_group change_records clear_cache create_dnssec_key create_zone
   delete_dnssec_key delete_zone dnssec_ds dnssec_key dnssec_keys ip_block options plugin_state
-  plugins records remove_records remove_zone_group rename_zone_group replace_records resume_zone
+  plugins records remove_host remove_records remove_zone_group rename_zone_group replace_records
+  resume_zone
   set_ip_block set_options set_plugins set_records set_zone_file sign_zone statistics
-  suspend_zone update_dnssec_key update_zone zone zone_file zone_groups zone_state
+  suspend_zone update_dnssec_key update_host update_zone zone zone_file zone_groups zone_state
   zone_versions zones
 );
 
@@ -178,6 +179,17 @@ subtest 'supports, on every recorded server' => sub {
       is($dns->supports($operation), $expected, "$name: $operation " . ($expected ? 'yes' : 'no'));
     }
   }
+};
+
+# The tests of each area replay the recordings that are there, so one that is missing would
+# go unnoticed. 8.0 is the one server with both APIs, and has to have them all.
+subtest 'the server with both APIs has a recording of every area through each' => sub {
+  my @areas = qw(
+    dnssec-v2 hosts-v1 hosts-v2 records-v1 records-v2 server-v1 server-v2 zone-files-v1 zone-files-v2
+    zone-groups-v1 zone-groups-v2 zone-versions-v1 zone-versions-v2 zones-v1 zones-v2
+  );
+  my @recorded = sort map { /-module-(.+)[.]json\z/ } glob 't/fixtures/capture/8.0/*-module-*.json';
+  is_deeply(\@recorded, \@areas, 'the module at work on each area');
 };
 
 subtest 'supports asks the server only for what it has to know' => sub {

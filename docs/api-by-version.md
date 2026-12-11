@@ -263,8 +263,8 @@ file of its target. Asking for the aliases of an alias returns the target.
 `zoneversions?zone=` gives `<zoneversions zone><version serial timeutc current description
 /></zoneversions>`, and `getzoneversion?zone=&serial=` gives that version's zone file.
 
-- The versions are listed from the first to the last, through v1 on 6.0 and through v2 on
-  9.1. `current` is `true` for one of them and `false` for the others.
+- The versions are listed from the first to the last, through v1 on 6.0 and 8.0 and through
+  v2 on 8.0 and 9.1. `current` is `true` for one of them and `false` for the others.
 - A zone that was just made has one version, `Zone added through HTTP API (v. 1)`. Each
   change leaves another, described by the command that made it: `Zone updated by HTTP API
   v. 1 'addrecord' command`. v2 writes `Zone added through HTTP API (v. 2)` and `Zone updated
@@ -281,7 +281,7 @@ file of its target. Asking for the aliases of an alias returns the target.
 | `addrecord` zone, name, type, data, ttl?, comment? | adds one record | `OK - Added A-record for www.example.com to zone example.com` |
 | `updaterecord` same parameters | replaces every record of that name and type; creates it when there is none | `OK - Updated ...` (5.0 writes `OK - Update`) |
 | `removerecord` zone, name, type, data? | removes the matching record, or every record of the name and type without `data` | `OK - Removed A-record(s) ...`, also when nothing matched |
-| `updatehost` host, data?, comment? | sets the only address of a host, finding the zone itself; A or AAAA by the form of the address | `OK - Updated A-record host=address (zone=...)` |
+| `updatehost` host, data?, comment? | sets the only address of a host of its kind, finding the zone itself; A or AAAA by the form of the address | `OK - Updated A-record host=address (zone=...)` |
 
 - A record name without a trailing dot is relative to the zone, even when it already ends with
   the zone name: `nodot.example.com` in `example.com` becomes `nodot.example.com.example.com`.
@@ -304,6 +304,21 @@ file of its target. Asking for the aliases of an alias returns the target.
   the host's addresses and answers 200. A mistyped address therefore deletes the record. This
   was not tried on 9.1, where the v2 form of the request stops the server (see the last
   chapter).
+- `updatehost` replaces the records of the type of the address and leaves the other type: a
+  host that is given an IPv4 address keeps its AAAA records. Several A records become the one.
+  Without `data` it removes the A and the AAAA records, and answers 200 when there were none.
+  The other records of the name stay in every case.
+- `updatehost` has no `ttl`: one that is sent is ignored. The record is written with no TTL on
+  its line, also when it replaces a record that had one, so it has the `$TTL` of the file.
+- 5.0 does not keep the `comment` of `updatehost`, and writes none of its own. From 5.2 on it
+  is kept.
+- The zone is the longest primary zone that the name ends with, and the name of a zone is a
+  host of it. The answer names the zone: `(zone=example.com)`. The name is taken with a dot
+  at its end and in any case. A name in no primary zone, a secondary zone included, is 406
+  `hostname not in any primary zone here`. A host of a suspended zone is updated as any other.
+- A name that has a CNAME record: 406 `CNAME-record already exists for name`.
+- The parameters are read from a form as well as from the URL.
+- All of the above is the same on 5.0, 5.2, 5.3, 6.0 and 8.0.
 
 Record types `addrecord` accepts:
 
@@ -321,10 +336,10 @@ Record types `addrecord` accepts:
 version and ALIAS from 5.3 on, `invalid record data`. Several other spellings of the data were
 tried by hand on 6.0 and refused the same way. v2 gives the same table on 8.0 and 9.1.
 
-Every type of the table of the next section was later sent with `addrecord` to 5.0, 5.2, 5.3
-and 6.0, and with a v2 `PATCH` to 9.1, each to the versions that keep it in a zone file: all
-were taken and read back with their type. So a version takes in one record what it keeps in a
-zone file, with one exception: the generic form of RFC 3597 (`TYPE65534` with
+Every type of the table of the next section was later sent with `addrecord` to 5.0, 5.2, 5.3,
+6.0 and 8.0, and with a v2 `PATCH` to 8.0 and 9.1, each to the versions that keep it in a zone
+file: all were taken and read back with their type. So a version takes in one record what it
+keeps in a zone file, with one exception: the generic form of RFC 3597 (`TYPE65534` with
 `\# 4 0A000001`), which every version keeps in a zone file, is refused by `addrecord`,
 `updaterecord` and `removerecord` with data (406 `invalid record data`) and by a v2 `PATCH`
 that has its data (400 `Failed to parse record data`). Such a record is removed by its name and
@@ -340,14 +355,16 @@ Each record keeps the TTL it was given, and the records of one name and type are
 with one TTL in a DNS query, as RFC 2181 wants. Asked over DNS after adding two A records of
 a name with different TTLs:
 
-| | 5.0, 5.3, 6.0 | 9.1 |
+| | 5.0, 5.3, 6.0, 8.0 | 9.1 |
 |---|---|---|
 | TTL of both records in the answer | the lowest of the two | the one of the first record |
 
-The zone file that 6.0 and 9.1 write has one TTL at most for such a set, on its first line, and
-none on the lines after it, which a reader takes for the `$TTL` of the file (9.1 itself does,
-when it is sent such a file). So the TTL of each record of the set is not in the file: 9.1
-lists the TTL of each in `GET .../records`, and on 6.0 there is no way to read them. 5.3
+The zone file that 6.0, 8.0 and 9.1 write has one TTL at most for such a set, on its first
+line, and none on the lines after it, which a reader takes for the `$TTL` of the file (8.0 and
+9.1 themselves do, when they are sent such a file). So the TTL of each record of the set is not
+in the file: 8.0 and 9.1 list the TTL of each in `GET .../records`, and on 6.0 there is no way
+to read them. 8.0 answers a DNS query as 6.0 does, whichever API the records were added
+through. 5.3
 writes the TTL of each record on its line; what 5.0 and 5.2 write was not looked at.
 
 ### Record types in a zone file
@@ -367,15 +384,15 @@ The table above holds for zone files too: what `addrecord` refuses, a zone file 
 
 A client that sends a zone file can only know what was kept by reading the zone back.
 
-More types were tried in a zone file alone, one record of each, on 5.0, 5.2, 5.3, 6.0 and 9.1
-(8.0 was not there to be asked):
+More types were tried in a zone file alone, one record of each, on every version. 8.0 did
+with each of them what 6.0 does, through both of its APIs:
 
-| Type | 5.0 | 5.2 | 5.3 | 6.0 | 9.1 |
-|---|---|---|---|---|---|
-| A6, ATMA, MB, MG, MINFO, MR, NSAP, RT, X25 | kept | kept | kept | kept | kept |
-| DHCID, DLV, NSEC, NSEC3, NSEC3PARAM | dropped | kept | kept | kept | kept |
-| CERT, DNSKEY, RRSIG | dropped | dropped | dropped | dropped | kept |
-| APL, CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG, SMIMEA, WKS | dropped | dropped | dropped | dropped | dropped |
+| Type | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|---|---|---|---|---|---|
+| A6, ATMA, MB, MG, MINFO, MR, NSAP, RT, X25 | kept | kept | kept | kept | kept | kept |
+| DHCID, DLV, NSEC, NSEC3, NSEC3PARAM | dropped | kept | kept | kept | kept | kept |
+| CERT, DNSKEY, RRSIG | dropped | dropped | dropped | dropped | dropped | kept |
+| APL, CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG, SMIMEA, WKS | dropped | dropped | dropped | dropped | dropped | dropped |
 
 A second form of SSHFP (`4 2` and 64 hexadecimal digits) was dropped like the first. "Dropped"
 is what happened to the one record that was sent: a type may have another form that a server
@@ -499,9 +516,9 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
 
 - Two items with the same `ID` or the same `Name` are refused: 400
   `Failed to parse zone groups: An item with the same key has already been added.` (8.0, 9.1).
-  Names that differ only in case are the same name (9.1; not tried on 8.0).
+  Names that differ only in case are the same name (8.0, 9.1).
 - A name is kept as it is sent, with characters outside ASCII and with spaces at its ends
-  (9.1).
+  (8.0, 9.1).
 - Since the request replaces every group, a client that changes one reads them all first and
   sends them back. Two clients doing that at once can undo each other's change.
 
@@ -512,9 +529,9 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
   of v1, where names are relative.
 - `Type` must be upper case here; v1 accepts lower case.
 - A record added with no `TTL` gets the `DefaultTTL` of the settings of the zone, which is
-  10800 on a 9.1 for a zone made of a zone file, whatever the `$TTL` of that file: the record
-  is written with `10800` on its line under a `$TTL 7200`. Through v1, such a record has the
-  `$TTL` of the file.
+  10800 on 8.0 and 9.1 for a zone made of a zone file, whatever the `$TTL` of that file: the
+  record is written with `10800` on its line under a `$TTL 7200`. Through v1, such a record
+  has the `$TTL` of the file, on 8.0 too.
 - `PATCH` takes a list of changes applied together: an item adds a record, and an item with
   `"Remove":true` removes the records that match what it names (name; name and type; or name,
   type and data). One bad item refuses the whole list, and the message names it:
@@ -537,6 +554,19 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
 `ip` may hold several addresses separated by commas, IPv4 and IPv6 together. Without `ip`, or
 with an empty one, the host's addresses are removed. The v1 parameter names (`host`, `data`)
 are not understood: 400 `Host name is required`.
+
+- The addresses that are sent become the only ones of the host: its A and its AAAA records are
+  all replaced, so a host that is given an IPv4 address alone loses its AAAA records. This is
+  not what v1 `updatehost` does. The other records of the name stay.
+- `ttl` and `comment` go to each record. Without `ttl` a record gets the `DefaultTTL` of the
+  zone (10800), also when it replaces a record that had another.
+- The zone is found as through v1: the longest primary zone that the name ends with, the name
+  of a zone included, with a dot at its end or not and in any case.
+- 400 `Host name not in any primary zone` for a name in no zone, in a secondary zone, and in a
+  **suspended** zone, which v1 updates. 8.0 does both, each through its own API.
+- A name that has a CNAME record: 400 `IP 192.0.2.7 in conflict`.
+- Removing the addresses of a host that has none is 204.
+- All of this is the same on 8.0 and 9.1. The same address twice in `ip` was not tried.
 
 ### DNSSEC
 
@@ -619,6 +649,8 @@ Unlike v1, an unknown zone and an unknown path can be told apart.
 | Unknown zone | 404, like an unknown command | 404 `Zone not found` |
 | Bad parameter | 406 | 400 |
 | Host update parameters | `host`, `data` (one address) | `name`, `ip` (several addresses), `ttl` |
+| Host update replaces | the records of the type of the address | the A and the AAAA records |
+| Host update in a suspended zone | done | 400 |
 | Suspend an already suspended zone | 200 | 204 |
 | DNSSEC, IP blocking, single options | no | yes |
 | Alias zones | 5.2 and 5.3 only | no |

@@ -289,7 +289,7 @@ sub run {
   return;
 }
 
-# 8.0 has both APIs, and a recording of each once it has been made.
+# 8.0 has both APIs, and a recording of each.
 for my $api (qw(v1 v2)) {
   my $recording = "$WAY{$api}{file}-module-zone-files-$api.json";
   for my $name (grep { -e "t/fixtures/capture/$_/$recording" } sort keys %SERVER) {
