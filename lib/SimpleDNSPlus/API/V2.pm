@@ -47,7 +47,7 @@ sub exact_list {
   my ($self, $path, %query) = @_;
   my $items = $self->request(GET => $path, query => \%query)->json;
   return @{$items} if ref $items eq 'ARRAY';
-  return _refuse_answer($path, 'a list');
+  return _refuse_answer(GET => $path, 'a list');
 }
 
 sub object {
@@ -59,13 +59,21 @@ sub exact_object {
   my ($self, $path, %query) = @_;
   my $object = $self->request(GET => $path, query => \%query)->json;
   return $object if ref $object eq 'HASH';
-  return _refuse_answer($path, 'an object');
+  return _refuse_answer(GET => $path, 'an object');
+}
+
+# For a request that answers with what has become of what it was sent.
+sub put {
+  my ($self, $path, $data) = @_;
+  my $object = $self->request(PUT => $path, json => $data)->json;
+  return _plain($object) if ref $object eq 'HASH';
+  return _refuse_answer(PUT => $path, 'an object');
 }
 
 sub _refuse_answer {
-  my ($path, $expected) = @_;
+  my ($method, $path, $expected) = @_;
   return SimpleDNSPlus::Error::Parse->throw(
-    message => 'The answer to GET /' . join(q{/}, $PREFIX, @{$path}) . " is not $expected");
+    message => "The answer to $method /" . join(q{/}, $PREFIX, @{$path}) . " is not $expected");
 }
 
 # JSON's true and false become 1 and 0 all the way down: the other API has no such values,
@@ -160,6 +168,14 @@ that the rest goes back as it came.
 
 Like L</list>, with C<true> and C<false> left as they are, for a list that is sent back to
 the server with something changed in it.
+
+=head2 put
+
+  my $key = $api->put(\@path, \%data);
+
+Sends data as JSON with a C<PUT>, for a request that answers with what has become of what
+it was sent: it returns the object the server answers with, as L</object> would, and dies
+with a L<SimpleDNSPlus::Error::Parse> when the answer is something else.
 
 =head2 look_up
 

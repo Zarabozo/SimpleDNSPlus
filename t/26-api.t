@@ -157,6 +157,14 @@ subtest 'v2: answers in JSON' => sub {
   my $list_error = error_of(sub { $object->exact_list(['zones', 'x']) });
   is($list_error->message, 'The answer to GET /v2/zones/x is not a list', 'what is not a list');
 
+  my $changing = SimpleDNSPlus::API::V2->new(transport => transport_answering([200, $json]));
+  is_deeply($changing->put(['zones', 'x', 'dnsseckeys', 'k'], { Notes => 'n' }),
+    \%plain, 'what is put gives what the server says has become of it, with 1 and 0');
+  is(sent($wire[-1]), 'PUT /v2/zones/x/dnsseckeys/k {"Notes":"n"}', 'and is sent as JSON');
+  my $put_error = error_of(sub { $list->put(['zones', 'x'], {}) });
+  isa_ok($put_error, 'SimpleDNSPlus::Error::Parse', 'an answer to it that is not an object');
+  is($put_error->message, 'The answer to PUT /v2/zones/x is not an object', 'says so');
+
   my $exact_error = error_of(sub { $list->exact_object(['zones', 'x']) });
   is(
     $exact_error->message,
