@@ -399,6 +399,9 @@ subtest 'a length for a request that has no body' => sub {
   }
   $transport->request(POST => '/x', form => { a => 1 });
   isnt($wire[-1]->header('Content-Length'), 0, 'a body is not given a length of 0');
+  $transport->request(POST => '/clearcache', form => []);
+  is($wire[-1]->header('Content-Length'), 0,   'a form with nothing in it is');
+  is($wire[-1]->content,                  q{}, 'and is sent as no body');
 };
 
 subtest 'an answer' => sub {
