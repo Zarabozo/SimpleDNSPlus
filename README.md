@@ -14,8 +14,6 @@ one interface over both, for every server from 5.0 to 9.1:
 - where it is not possible, the call fails with a clear error before anything is sent, and
   `supports` says so beforehand.
 
-**Status: 3.99_01 is a trial of the first release, which will be 4.00.**
-
 ## Example
 
 ```perl
@@ -60,10 +58,10 @@ if (!$created) {
 
 ## Installation
 
-The trial release is installed by asking for it:
+From CPAN:
 
 ```
-cpanm --dev SimpleDNSPlus
+cpanm SimpleDNSPlus
 ```
 
 From a copy of this repository:

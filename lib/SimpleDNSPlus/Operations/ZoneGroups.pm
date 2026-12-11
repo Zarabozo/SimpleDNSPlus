@@ -8,7 +8,7 @@ use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::Operations;
 
-our $VERSION = '3.99_01';
+our $VERSION = '4.00';
 
 SimpleDNSPlus::Operations->declare(
   add_zone_group    => { v1 => '5.2', v2 => '8.0' },

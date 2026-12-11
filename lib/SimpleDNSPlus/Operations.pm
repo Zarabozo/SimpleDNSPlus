@@ -6,7 +6,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '3.99_01';
+our $VERSION = '4.00';
 
 # Where each operation can be asked for: the first version of the server that has it in
 # each API. The classes under SimpleDNSPlus::Operations declare their own as they are

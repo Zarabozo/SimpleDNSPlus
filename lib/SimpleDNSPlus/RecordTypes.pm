@@ -4,7 +4,7 @@ use 5.014;
 use strict;
 use warnings;
 
-our $VERSION = '3.99_01';
+our $VERSION = '4.00';
 
 my $FIRST_VERSION = '5.0';
 
