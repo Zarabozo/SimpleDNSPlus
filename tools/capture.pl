@@ -18,14 +18,15 @@ use strict;
 use warnings;
 
 use FindBin qw($Bin);
-use lib "$Bin/lib";
+use lib "$Bin/lib", "$Bin/../lib";
 
 use Getopt::Long qw(GetOptions);
 use IO::Handle   ();
 
-use Capture::Recorder   ();
-use Capture::ScenarioV1 ();
-use Capture::ScenarioV2 ();
+use Capture::Module::Zones ();
+use Capture::Recorder      ();
+use Capture::ScenarioV1    ();
+use Capture::ScenarioV2    ();
 
 our $VERSION = '0.001';
 
@@ -35,7 +36,8 @@ exit main();
 sub main {
   my %option = (out => "$Bin/../t/fixtures/capture", target => [], only => 'all');
   GetOptions(\%option, 'target=s@', 'out=s', 'only=s', 'recover=i', 'verbose!')
-    or die "Usage: $0 --target NAME=URL [--target ...] [--out DIR] [--only v1|v2|layout|detect]"
+    or die
+    "Usage: $0 --target NAME=URL [--target ...] [--out DIR] [--only v1|v2|layout|detect|module]"
     . " [--recover SECONDS] [--verbose]\n";
   die "Give at least one --target NAME=URL\n" if !@{ $option{target} };
   my $user = $ENV{SDNSPLUS_TEST_USER} // die "Set SDNSPLUS_TEST_USER\n";
@@ -70,8 +72,9 @@ sub capture_server {
     defined $prefix ? "under $prefix" : 'no';
 
   my $done = eval {
-    record_detection($rec)         if $only            =~ /\A(?:all|detect)\z/;
-    Capture::ScenarioV1::run($rec) if $has_v1 && $only =~ /\A(?:all|v1)\z/;
+    record_detection($rec)         if $only                            =~ /\A(?:all|detect)\z/;
+    Capture::ScenarioV1::run($rec) if $has_v1 && $only                 =~ /\A(?:all|v1)\z/;
+    record_module($rec, v1 => $has_v1, v2 => defined $prefix) if $only =~ /\A(?:all|module)\z/;
     if (defined $prefix) {
       Capture::ScenarioV2::run($rec, $prefix) if $only =~ /\A(?:all|v2)\z/;
       Capture::ScenarioV2::run_side_by_side($rec, $prefix)
@@ -125,6 +128,16 @@ sub record_detection {
   $rec->begin_group('detect', 0);
   $rec->request('what the module asks first',          'GET', '/v2/statistics');
   $rec->request('what it asks when no header says it', 'GET', '/getconfig');
+  return;
+}
+
+# What the module itself asks for each of its operations, through each API the server has,
+# and what it is answered. The tests of the operations run on these.
+sub record_module {
+  my ($rec, %has) = @_;
+  for my $api (grep { $has{$_} } qw(v1 v2)) {
+    Capture::Module::Zones::run($rec, $api);
+  }
   return;
 }
 
