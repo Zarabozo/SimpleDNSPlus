@@ -14,7 +14,7 @@ one interface over both, for every server from 5.0 to 9.1:
 - where it is not possible, the call fails with a clear error before anything is sent, and
   `supports` says so beforehand.
 
-**Status: not on CPAN yet. The first release is being prepared.**
+**Status: 3.99_01 is a trial of the first release, which will be 4.00.**
 
 ## Example
 
@@ -60,10 +60,10 @@ if (!$created) {
 
 ## Installation
 
-Once the module is on CPAN:
+The trial release is installed by asking for it:
 
 ```
-cpanm SimpleDNSPlus
+cpanm --dev SimpleDNSPlus
 ```
 
 From a copy of this repository:
