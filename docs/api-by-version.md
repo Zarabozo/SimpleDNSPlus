@@ -189,6 +189,34 @@ nextRefresh? />`
 - From 6.0 on `file` is `-` (zones are no longer files) and a secondary zone without data has
   `serial="-"`; before that it is `0`.
 
+### Making and changing a zone
+
+`updatezone` is the one command that makes a zone, and the only one that sets its group or the
+address a secondary zone is transferred from. Tried on 5.0, 5.2, 6.0 and 8.0 unless a version is
+named:
+
+- `zone` and `data` (a zone file) make a primary zone, `zone` and `masterip` a secondary one.
+  There is no request that makes an empty primary zone: the caller brings the records.
+- Sent for a zone that exists, it replaces that zone: its records with `data`, and with
+  `masterip` a primary zone becomes a secondary one.
+- `zonegroup` puts the zone in a group. Sent without `data` or `masterip` it is 406: the group
+  cannot be changed by itself.
+- To change the group of a primary zone, its zone file is read with `getzone` and sent back with
+  the new `zonegroup` (`0` takes it out of its group). The file then reads back as it was, with the
+  same serial number. Sent back without `zonegroup`, the zone stays in its group.
+- For a secondary zone, `masterip` without `zonegroup` puts the zone in no group, so both are
+  sent whenever one changes.
+- **`zonegroup` is not checked.** Any number is taken, on every version, and the lists then
+  report the zone in a group that does not exist. v2 refuses the same with 400.
+- A suspended primary zone that is sent again is resumed by 5.2 and stays suspended on 6.0 and
+  8.0. A secondary zone that is sent its `masterip` again is resumed on every version tried.
+- Every command that changes something works as a POST with a form: `updatezone` and
+  `removezone` on every version, `suspendzone`, `resumezone` and the zone group commands from 5.2.
+
+`/status` as text starts with `Simple DNS Plus (NAME) - Status` on every version, NAME being the
+name of the server: the same name that v2 puts in the SOA and NS records of a zone it makes
+without data.
+
 ### Zone groups (5.2 and later)
 
 - `addzonegroup?name=` answers with the new id as plain text. Ids are not reused.
@@ -337,6 +365,19 @@ written without the `/v2` prefix.
 - The same request on an existing zone replaces its settings: a setting left out goes back to
   its default (`Suspended` left out resumes the zone), and sending another `Type` turns a
   primary zone into a secondary.
+- **Turning a secondary zone into a primary one stopped the service of 8.0.110**: see "Requests
+  that stop the server". The other direction works on 8.0 and 9.1.
+- The settings that are as in a new zone are left out of `GET /zones/{zone}`: a zone in no group
+  that is not suspended is `{"Type":"Primary"}`. `Group`, `Suspended` and `DefaultTTL` are there
+  only when set, and `"Group":0` and `"Suspended":false` are accepted in a `PUT`.
+- `DefaultTTL` is set with the other settings and goes back to the server's own when a `PUT`
+  leaves it out.
+- The new primary zone has `$TTL 10800`, the SOA
+  `NAME. nobody.invalid. YYYYMMDD01 10800 3600 1209600 3600` and the NS `NAME.`, NAME being the
+  name of the server and the serial number the day on the server.
+- `GET /zones/{zone}/state` is `{"Serial":N}` for a primary zone. A secondary zone that was never
+  transferred has `{"Serial":null,"Expired":true,"LastRefresh":"1970-01-01T00:00:00",
+  "NextRefresh":"0001-01-01T00:00:00"}`.
 - `PUT .../masterfile` or `PUT .../records` on a zone that does not exist creates it.
 - `Type` is `Primary` in zone settings and `primary` in the zone list.
 - An unknown setting is ignored (204), and so is an unknown `type` filter on the list, which
@@ -439,6 +480,12 @@ it was restarted by hand. A client must never send them.
 | 5.3.104 | `OPTIONS /zonelist` |
 | 8.0.110 | `PUT /v2/zones/{name}/masterfile` with an empty body |
 | 9.1.117 | `POST /v2/updatehost` with an `ip` that is not an address |
+| 8.0.110 | `PUT /v2/zones/{zone}` with `"Type":"Primary"` for a secondary zone that has no records |
 
-For the module this means: never send `OPTIONS`, never send an empty zone file, and check
-addresses before sending them.
+The last one was found with a zone that the same request had turned from primary to secondary a
+moment before, so it had never been transferred. The request got no answer, the zone was left as
+a primary zone with an empty zone file, and the service stopped at the next request. It was not
+tried again: not on 9.1, and not with a secondary zone that has records.
+
+For the module this means: never send `OPTIONS`, never send an empty zone file, check addresses
+before sending them, and never ask for another type for a zone.
