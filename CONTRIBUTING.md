@@ -103,6 +103,20 @@ coverage with `--min 100`, and the build of a distribution with its Kwalitee.
 
 ## A release
 
+Every module carries the version of the distribution, and `tools/set-version.pl` writes it
+in all of them:
+
+```
+perl tools/set-version.pl 4.01
+```
+
+A version that ends in an underscore and two digits, `4.01_01`, makes a trial release: CPAN
+keeps it for whoever asks for it by name and goes on offering the release before it.
+
 `Changes` starts with `{{NEXT}}` between releases. For a release that line becomes the
-version and the date, `1.00  2026-01-31`, and `make dist` refuses to pack anything else: it
+version and the date, `4.01  2027-01-31`, and `make dist` refuses to pack anything else: it
 runs `tools/check-changes.pl` on the copy it is about to pack.
+
+The prerequisites in `Makefile.PL` name the oldest releases the tests were run with. To
+check one again, put its `lib` directory first in `PERL5LIB` and run the tests, those
+against real servers too.

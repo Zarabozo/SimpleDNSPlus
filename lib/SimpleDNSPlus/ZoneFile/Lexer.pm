@@ -6,7 +6,7 @@ use warnings;
 
 use SimpleDNSPlus::Error::Parse;
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 # A backslash is followed by three digits (the code of a byte) or by one character that is
 # not a digit and is taken as it is.

@@ -1,6 +1,7 @@
 Revision history for SimpleDNSPlus
 
 {{NEXT}}
+    - First release on CPAN.
     - The operations of the HTTP API, each the same call on every server
       from 5.0 to 9.1, through whichever of its two APIs the server has:
       zones and their settings, zone files, zone groups, the records of a
