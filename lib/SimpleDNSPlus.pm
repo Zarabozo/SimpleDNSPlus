@@ -184,7 +184,8 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 
 Version 0.001. This is a development version: it finds out which server it is talking to,
 lists, makes, changes and removes its zones, reads and replaces a zone as a zone file,
-lists, adds, renames and removes its zone groups, reads its statistics, clears its cache,
+lists, adds, replaces and removes the records of a zone, lists, adds, renames and removes
+its zone groups, reads its statistics, clears its cache,
 reads and changes its options, its IP blocking and its plug-ins, makes the DNSSEC keys of
 a zone and signs it, and sends any other request as it is told to.
 
@@ -212,6 +213,11 @@ a zone and signs it, and sends any other request as it is told to.
   # A zone as a zone file
   my $zone_file = $dns->zone_file('example.org');
   $dns->set_zone_file('example.net', $text);
+
+  # The records of a zone, one by one
+  $dns->add_record('example.org', Name => 'www.example.org', Type => 'A', Data => '192.0.2.1');
+  $dns->remove_records('example.org', Name => 'old.example.org');
+  say "$_->{Name} $_->{Type} $_->{Data}" for $dns->records('example.org');
 
   # What a version does not have can be asked about first
   $dns->suspend_zone('example.org') if $dns->supports('suspend_zone');
@@ -389,6 +395,11 @@ and C<remove_zone_group>.
 
 A zone as a zone file: C<zone_file> and C<set_zone_file>.
 
+=item L<SimpleDNSPlus::Operations::Records>
+
+The records of a zone, one by one: C<records>, C<add_record>, C<replace_records>,
+C<remove_records>, C<change_records> and C<set_records>.
+
 =item L<SimpleDNSPlus::Operations::Server>
 
 The server itself: C<statistics> and C<clear_cache> on every version, and from 8.0 on
@@ -401,14 +412,12 @@ The DNSSEC keys of a zone and its signing, from 8.0 on: C<dnssec_keys>, C<dnssec
 C<create_dnssec_key>, C<update_dnssec_key>, C<delete_dnssec_key>, C<sign_zone> and
 C<dnssec_ds>.
 
-=item L<SimpleDNSPlus::Operations::Records>
-
 =item L<SimpleDNSPlus::Operations::Hosts>
 
 =item L<SimpleDNSPlus::Operations::ZoneVersions>
 
-The places of what is still to come: the records of a zone one by one, the address of a
-host name and the stored versions of a zone.
+The places of what is still to come: the address of a host name and the stored versions of
+a zone.
 
 =back
 

@@ -15,11 +15,11 @@ use SimpleDNSPlus::Operations;
 # the error for an operation a server lacks.
 
 my @OPERATIONS = qw(
-  add_zone_group clear_cache create_dnssec_key create_zone delete_dnssec_key delete_zone
-  dnssec_ds dnssec_key dnssec_keys ip_block options plugin_state plugins remove_zone_group
-  rename_zone_group resume_zone set_ip_block set_options set_plugins set_zone_file sign_zone
-  statistics suspend_zone update_dnssec_key update_zone zone zone_file zone_groups zone_state
-  zones
+  add_record add_zone_group change_records clear_cache create_dnssec_key create_zone
+  delete_dnssec_key delete_zone dnssec_ds dnssec_key dnssec_keys ip_block options plugin_state
+  plugins records remove_records remove_zone_group rename_zone_group replace_records resume_zone
+  set_ip_block set_options set_plugins set_records set_zone_file sign_zone statistics
+  suspend_zone update_dnssec_key update_zone zone zone_file zone_groups zone_state zones
 );
 
 # What only the API v. 2 has.
