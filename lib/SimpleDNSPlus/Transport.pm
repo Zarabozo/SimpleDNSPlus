@@ -25,6 +25,7 @@ my %IS_KNOWN_ARGUMENT = map { $_ => 1 } qw(url username password timeout);
 my %IS_KNOWN_OPTION   = map { $_ => 1 } qw(query form json text any_status);
 my %IS_ALLOWED_METHOD = map { $_ => 1 } qw(GET HEAD POST PUT PATCH DELETE);
 my %IS_BODY_METHOD    = map { $_ => 1 } qw(POST PUT PATCH);
+my %IS_KNOWN_SCHEME   = map { $_ => 1 } qw(basic digest);
 my %BODY_ENCODER      = (form => \&_form_body, json => \&_json_body, text => \&_text_body);
 
 sub new {
@@ -225,16 +226,34 @@ sub _failure_message {
   my ($self, $response) = @_;
   my $status = $response->status;
   my $what   = $response->method . q{ } . URI->new($response->url)->path;
-  if ($status == $UNAUTHORIZED) {
-    my $why =
-      $self->{has_username}
-      ? 'the server refused the user name and password'
-      : 'the server asks for a user name and password';
-    return "$what failed with status $status: $why";
-  }
+  return "$what failed with status $status: " . $self->_why_unauthorized($response)
+    if $status == $UNAUTHORIZED;
   my $said = _server_message($response->text);
   return "$what failed with status $status: $said" if length $said;
   return "$what failed with status $status (" . _status_text($response) . ')';
+}
+
+# A server set to "Integrated Windows authentication" asks for Negotiate and NTLM. No
+# password was refused then, and saying so would send the reader looking for a typing
+# mistake.
+sub _why_unauthorized {
+  my ($self, $response) = @_;
+  my @asked = _challenges($response);
+  return
+      'the server asks for '
+    . join(' or ', @asked)
+    . ' authentication, and this module does Basic and Digest only'
+    if @asked && !grep { $IS_KNOWN_SCHEME{ lc $_ } } @asked;
+  return 'the server refused the user name and password' if $self->{has_username};
+  return 'the server asks for a user name and password';
+}
+
+# The schemes of a WWW-Authenticate header, which may hold several challenges: a scheme is
+# a word that is not the name of a parameter.
+sub _challenges {
+  my ($response) = @_;
+  my $header = ($response->header('WWW-Authenticate') // q{}) =~ s/"[^"]*"//gr;
+  return map { /\A\s*([[:alpha:]][\w-]*)(?:\s|\z)/ ? $1 : () } split /,/, $header;
 }
 
 # The two APIs explain an error in one line of text, v1 between asterisks ("*Error: zone does

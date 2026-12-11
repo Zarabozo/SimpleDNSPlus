@@ -725,6 +725,67 @@ subtest 'Digest authentication' => sub {
   is(scalar @wire,   2,   'tried once and not again');
 };
 
+# A server that asks for what its header says, whatever it is sent.
+sub asking_for {
+  my (@challenges) = @_;
+  return sub {
+    answer(401, q{}, map { ('WWW-Authenticate' => $_) } @challenges);
+  };
+}
+
+sub refusal_from {
+  my ($server, %arguments) = @_;
+  my $transport = transport($server, %arguments);
+  return error_of(sub { $transport->request(GET => '/zonelist') });
+}
+
+subtest 'an authentication the module does not have' => sub {
+  my %admin = (username => 'admin', password => 'secret');
+  my $start = 'GET /zonelist failed with status 401: ';
+  my $only  = ' authentication, and this module does Basic and Digest only';
+
+  # What a server set to "Integrated Windows authentication" answers, seen on 6.0.
+  my $error = refusal_from(asking_for('Negotiate', 'NTLM'), %admin);
+  isa_ok($error, 'SimpleDNSPlus::Error::HTTP');
+  is($error->status, 401, 'it is a 401');
+  is(
+    $error->message,
+    "${start}the server asks for Negotiate or NTLM$only",
+    'that names what the server asks for'
+  );
+  is(
+    refusal_from(asking_for('Negotiate', 'NTLM'))->message,
+    "${start}the server asks for Negotiate or NTLM$only",
+    'the same without a user name'
+  );
+  is(
+    refusal_from(asking_for('Negotiate, NTLM'), %admin)->message,
+    "${start}the server asks for Negotiate or NTLM$only",
+    'and with both in one header'
+  );
+
+  is(
+    refusal_from(asking_for('Bearer realm="the api, version 2", error="invalid_token"'), %admin)->message,
+    "${start}the server asks for Bearer$only",
+    'the parameters of a challenge are not taken for more of them'
+  );
+
+  my $refused = "${start}the server refused the user name and password";
+  is(refusal_from(asking_for('Negotiate', $BASIC), %admin)->message,
+    $refused, 'a server that takes Basic as well has refused the password');
+  is(refusal_from(asking_for('NTLM', 'BASIC realm="Simple DNS Plus"'), %admin)->message,
+    $refused, 'in whatever case it writes Basic');
+  is(refusal_from(asking_for($DIGEST), %admin)->message,
+    $refused, 'and so has one that takes Digest');
+  is(refusal_from(asking_for(), %admin)->message,
+    $refused, 'and one that does not say what it takes');
+  is(
+    refusal_from(asking_for())->message,
+    "${start}the server asks for a user name and password",
+    'or it asks for one, when none was given'
+  );
+};
+
 subtest 'the password goes to the server only' => sub {
   my $elsewhere = sub {
     my ($request) = @_;
