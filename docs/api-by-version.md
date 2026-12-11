@@ -281,7 +281,7 @@ file of its target. Asking for the aliases of an alias returns the target.
 | `addrecord` zone, name, type, data, ttl?, comment? | adds one record | `OK - Added A-record for www.example.com to zone example.com` |
 | `updaterecord` same parameters | replaces every record of that name and type; creates it when there is none | `OK - Updated ...` (5.0 writes `OK - Update`) |
 | `removerecord` zone, name, type, data? | removes the matching record, or every record of the name and type without `data` | `OK - Removed A-record(s) ...`, also when nothing matched |
-| `updatehost` host, data?, comment? | sets the only address of a host, finding the zone itself; A or AAAA by the form of the address | `OK - Updated A-record host=address (zone=...)` |
+| `updatehost` host, data?, comment? | sets the only address of a host of its kind, finding the zone itself; A or AAAA by the form of the address | `OK - Updated A-record host=address (zone=...)` |
 
 - A record name without a trailing dot is relative to the zone, even when it already ends with
   the zone name: `nodot.example.com` in `example.com` becomes `nodot.example.com.example.com`.
@@ -304,6 +304,21 @@ file of its target. Asking for the aliases of an alias returns the target.
   the host's addresses and answers 200. A mistyped address therefore deletes the record. This
   was not tried on 9.1, where the v2 form of the request stops the server (see the last
   chapter).
+- `updatehost` replaces the records of the type of the address and leaves the other type: a
+  host that is given an IPv4 address keeps its AAAA records. Several A records become the one.
+  Without `data` it removes the A and the AAAA records, and answers 200 when there were none.
+  The other records of the name stay in every case.
+- `updatehost` has no `ttl`: one that is sent is ignored. The record is written with no TTL on
+  its line, also when it replaces a record that had one, so it has the `$TTL` of the file.
+- 5.0 does not keep the `comment` of `updatehost`, and writes none of its own. From 5.2 on it
+  is kept.
+- The zone is the longest primary zone that the name ends with, and the name of a zone is a
+  host of it. The answer names the zone: `(zone=example.com)`. The name is taken with a dot
+  at its end and in any case. A name in no primary zone, a secondary zone included, is 406
+  `hostname not in any primary zone here`. A host of a suspended zone is updated as any other.
+- A name that has a CNAME record: 406 `CNAME-record already exists for name`.
+- The parameters are read from a form as well as from the URL.
+- All of the above is the same on 5.0, 5.2, 5.3, 6.0 and 8.0.
 
 Record types `addrecord` accepts:
 
@@ -540,6 +555,19 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
 with an empty one, the host's addresses are removed. The v1 parameter names (`host`, `data`)
 are not understood: 400 `Host name is required`.
 
+- The addresses that are sent become the only ones of the host: its A and its AAAA records are
+  all replaced, so a host that is given an IPv4 address alone loses its AAAA records. This is
+  not what v1 `updatehost` does. The other records of the name stay.
+- `ttl` and `comment` go to each record. Without `ttl` a record gets the `DefaultTTL` of the
+  zone (10800), also when it replaces a record that had another.
+- The zone is found as through v1: the longest primary zone that the name ends with, the name
+  of a zone included, with a dot at its end or not and in any case.
+- 400 `Host name not in any primary zone` for a name in no zone, in a secondary zone, and in a
+  **suspended** zone, which v1 updates. 8.0 does both, each through its own API.
+- A name that has a CNAME record: 400 `IP 192.0.2.7 in conflict`.
+- Removing the addresses of a host that has none is 204.
+- All of this is the same on 8.0 and 9.1. The same address twice in `ip` was not tried.
+
 ### DNSSEC
 
 - The client chooses the key ID in the URL. `{}` is enough: the defaults are a ZSK,
@@ -621,6 +649,8 @@ Unlike v1, an unknown zone and an unknown path can be told apart.
 | Unknown zone | 404, like an unknown command | 404 `Zone not found` |
 | Bad parameter | 406 | 400 |
 | Host update parameters | `host`, `data` (one address) | `name`, `ip` (several addresses), `ttl` |
+| Host update replaces | the records of the type of the address | the A and the AAAA records |
+| Host update in a suspended zone | done | 400 |
 | Suspend an already suspended zone | 200 | 204 |
 | DNSSEC, IP blocking, single options | no | yes |
 | Alias zones | 5.2 and 5.3 only | no |
