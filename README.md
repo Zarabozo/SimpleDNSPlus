@@ -78,8 +78,8 @@ gets, so those tests run on exactly what the module asks.
 prove -lr xt/live
 ```
 
-These tests create and delete zones under `sdnsplus-live.test`, so run them only against
-servers where that does no harm.
+These tests create and delete zones under `sdnsplus-live.test` and a zone group called
+`sdnsplus-live`, so run them only against servers where that does no harm.
 
 ## License
 
