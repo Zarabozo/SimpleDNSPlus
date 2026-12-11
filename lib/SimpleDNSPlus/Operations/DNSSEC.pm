@@ -463,8 +463,8 @@ An ID with anything but ASCII letters, digits, C<->, C<_> and C<.> is refused be
 is sent, by every one of these methods.
 
 The ID of a key travels in the address of a request, where a space or a letter outside
-ASCII has to be written in another way: C<my key> is sent as C<my%20key>. The server
-that was tried, 9.1, does not undo that. Asked to make a key called C<my key>, it makes
+ASCII has to be written in another way: C<my key> is sent as C<my%20key>. Neither 8.0
+nor 9.1 undoes that. Asked to make a key called C<my key>, the server makes
 one called C<my%20key>, which no later request with the same ID finds. A key that was
 given such an ID in the program of Simple DNS Plus itself, where an ID can be anything,
 is out of the reach of these methods for the same reason.
