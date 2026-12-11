@@ -14,10 +14,12 @@ use SimpleDNSPlus::Operations;
 # The table of what each server version can do, and what is done with it: supports() and
 # the error for an operation a server lacks.
 
-my @OPERATIONS = qw(zone_groups zones);
+my @OPERATIONS = qw(
+  create_zone delete_zone resume_zone suspend_zone update_zone zone zone_groups zone_state zones
+);
 
 # What came after 5.0, with the version that brought it to the API v. 1.
-my %FIRST_V1_VERSION = (zone_groups => '5.2');
+my %FIRST_V1_VERSION = map { $_ => '5.2' } qw(resume_zone suspend_zone zone_groups zone_state);
 
 sub error_of {
   my ($code) = @_;
@@ -150,6 +152,13 @@ subtest 'an operation the server does not have' => sub {
   is($error->line, $line, 'at the line that asked');
   is_deeply([map { $_->uri->path } $replay->requests],
     ['/v2/statistics'], 'and the server was not asked for it');
+
+  for my $operation (qw(zone_state suspend_zone resume_zone)) {
+    my $refused = error_of(sub { $dns->$operation('example.com') });
+    isa_ok($refused, 'SimpleDNSPlus::Error::Unsupported', "$operation on the same server");
+    is($refused->operation, $operation, 'names the operation');
+  }
+  is(scalar($replay->requests), 1, 'and none of them is sent');
 };
 
 done_testing;

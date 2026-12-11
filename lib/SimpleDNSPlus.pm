@@ -122,7 +122,8 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 =head1 VERSION
 
 Version 0.001. This is a development version: it finds out which server it is talking to,
-lists its zones and zone groups, and sends any other request as it is told to.
+lists, makes, changes and removes its zones, lists its zone groups, and sends any other
+request as it is told to.
 
 =head1 SYNOPSIS
 
@@ -141,8 +142,12 @@ lists its zones and zone groups, and sends any other request as it is told to.
     say $zone->{Name}, $zone->{Suspended} ? ' (suspended)' : q{};
   }
 
+  $dns->create_zone('example.com');
+  $dns->update_zone('example.com', Group => 5);
+  $dns->delete_zone('example.com');
+
   # What a version does not have can be asked about first
-  my @groups = $dns->supports('zone_groups') ? $dns->zone_groups : ();
+  $dns->suspend_zone('example.org') if $dns->supports('suspend_zone');
 
   # Anything else in the HTTP API, as its documentation writes it
   my $statistics = $dns->request(GET => '/v2/statistics')->json;
@@ -186,7 +191,7 @@ The version is in the C<Server> header of the answer. Where something between th
 and the server has replaced that header, there is a second way to find out: see
 L</BEHIND A REVERSE PROXY>.
 
-Most of the operations are still to come. What each server version does is described in
+Some of the operations are still to come. What each server version does is described in
 F<docs/api-by-version.md> in the repository.
 
 =head1 METHODS
@@ -296,7 +301,8 @@ written, in a class for each part of the server:
 
 =item L<SimpleDNSPlus::Operations::Zones>
 
-The zones as a whole: C<zones>.
+The zones as a whole: C<zones>, C<zone>, C<zone_state>, C<create_zone>, C<update_zone>,
+C<delete_zone>, C<suspend_zone> and C<resume_zone>.
 
 =item L<SimpleDNSPlus::Operations::ZoneGroups>
 
@@ -343,6 +349,10 @@ is sent.
 With the errors of L</request> when the server cannot be reached or refuses.
 
 =back
+
+An operation that changes something returns nothing. On a server with only the API v. 1,
+some of them take several requests, which are sent one after the other: when one fails,
+what the ones before it did stays done. Each operation says when that is so.
 
 =head1 ERRORS
 
