@@ -8,8 +8,8 @@ package Local::Live;
 #   SDNSPLUS_TEST_PASS      same on every server
 #
 # Without all three, every live test is skipped. The tests create and delete zones, all with
-# names under "sdnsplus-live.test", and a zone group called "sdnsplus-live", so the servers
-# must be ones where that does no harm.
+# names under "sdnsplus-live.test", and zone groups with names that begin with "sdnsplus-live",
+# so the servers must be ones where that does no harm.
 
 use 5.014;
 use strict;
@@ -87,35 +87,19 @@ sub suspend_zone {
   return $dns->request(POST => ['v2', 'zones', $zone, 'suspend']);
 }
 
-# The number of a zone group for the tests, which is made when it is not there. The module
-# has no operation that makes one yet, so this asks as each API wants it. A server before
-# 5.2 has no request about groups and takes any number for one.
+# The number of a zone group for the tests, which is made when it is not there. A server
+# before 5.2 has no request about groups and takes any number for one.
 sub zone_group {
   my ($class, $dns, $has_group_requests) = @_;
   return $GROUP_BEFORE_REQUESTS if !$has_group_requests;
   my ($existing) = grep { lc $_->{Name} eq lc $GROUP_NAME } $dns->zone_groups;
-  return $existing->{ID} if $existing;
-  if ($dns->api eq 'v1') {
-    my ($number) =
-      $dns->request(POST => '/addzonegroup', form => { name => $GROUP_NAME })->text =~ /(\d+)/;
-    return $number // croak 'The server did not say the number of the new zone group';
-  }
-  my @groups    = $dns->zone_groups;
-  my ($highest) = sort { $b <=> $a } 0, map { $_->{ID} } @groups;
-  $dns->request(
-    PUT  => ['v2',    'zonegroups'],
-    json => [@groups, { ID => $highest + 1, Name => $GROUP_NAME }]
-  );
-  return $highest + 1;
+  return $existing ? $existing->{ID} : $dns->add_zone_group($GROUP_NAME);
 }
 
-# Through the API v. 1 this removes the zones of the group with it, so they go first.
+# Whether or not it is there. A group that has zones is not removed, so they go first.
 sub remove_zone_group {
   my ($class, $dns, $group) = @_;
-  return $dns->request(POST => '/removezonegroup', form => { id => $group }, any_status => 1)
-    if $dns->api eq 'v1';
-  my @kept = grep { $_->{ID} != $group } $dns->zone_groups;
-  return $dns->request(PUT => ['v2', 'zonegroups'], json => \@kept, any_status => 1);
+  return eval { $dns->remove_zone_group($group); 1 };
 }
 
 # Starts a list of how the client authenticates each request it sends from now on: 'none',

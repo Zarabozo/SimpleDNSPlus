@@ -90,8 +90,9 @@ sub _http_request {
   }
 
   # From 5.3 on the API is served by http.sys, which answers 411 to one of these without a
-  # length, and LWP sends none when there is no body.
-  $request->header('Content-Length' => 0) if !@kinds && $IS_BODY_METHOD{$verb};
+  # length, and LWP sends none when there is no body or an empty one, such as the form of a
+  # command with no parameters.
+  $request->header('Content-Length' => 0) if $IS_BODY_METHOD{$verb} && !length $request->content;
   return $request;
 }
 

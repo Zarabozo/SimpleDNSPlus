@@ -65,6 +65,7 @@ sub supports {
     if !SimpleDNSPlus::Operations->is_known($operation);
 
   my $server = $self->{server};
+  return 0 if !SimpleDNSPlus::Operations->is_in_api($operation, $server->api);
   my $needed = SimpleDNSPlus::Operations->needed_version($operation, $server->api);
   return 1 if !defined $needed;
   return $server->at_least($needed) ? 1 : 0;
@@ -77,6 +78,8 @@ sub supports {
 sub _perform {
   my ($self, $operation, @arguments) = @_;
   my $server = $self->{server};
+  $self->_refuse_other_api($operation)
+    if !SimpleDNSPlus::Operations->is_in_api($operation, $server->api);
   if (!$self->supports($operation)) {
     SimpleDNSPlus::Error::Unsupported->throw(
       operation      => $operation,
@@ -97,6 +100,19 @@ sub _v2 {
   my ($self) = @_;
   $self->{v2} = SimpleDNSPlus::API::V2->new(transport => $self->{transport}) if !$self->{v2};
   return $self->{v2};
+}
+
+# For an operation that only the other API has. A server before 8.0 has the API v. 1
+# alone, and a later one can be asked through it when the client is told to.
+sub _refuse_other_api {
+  my ($self, $operation) = @_;
+  my $server = $self->{server};
+  my %other  = (v1 => 'v. 2', v2 => 'v. 1');
+  return SimpleDNSPlus::Error::Unsupported->throw(
+    message        => "'$operation' is only in the API $other{ $server->api } of Simple DNS Plus",
+    operation      => $operation,
+    server_version => $server->version,
+  );
 }
 
 sub _server_has {
@@ -168,7 +184,11 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 
 Version 0.001. This is a development version: it finds out which server it is talking to,
 lists, makes, changes and removes its zones, reads and replaces a zone as a zone file,
-lists its zone groups, and sends any other request as it is told to.
+lists, adds, replaces and removes the records of a zone, lists, adds, renames and removes
+its zone groups, reads its statistics, clears its cache,
+reads and changes its options, its IP blocking and its plug-ins, makes the DNSSEC keys of
+a zone and signs it, lists the versions of a zone that the server has stored, and sends any
+other request as it is told to.
 
 =head1 SYNOPSIS
 
@@ -195,11 +215,25 @@ lists its zone groups, and sends any other request as it is told to.
   my $zone_file = $dns->zone_file('example.org');
   $dns->set_zone_file('example.net', $text);
 
+  # The records of a zone, one by one
+  $dns->add_record('example.org', Name => 'www.example.org', Type => 'A', Data => '192.0.2.1');
+  $dns->remove_records('example.org', Name => 'old.example.org');
+  say "$_->{Name} $_->{Type} $_->{Data}" for $dns->records('example.org');
+
   # What a version does not have can be asked about first
   $dns->suspend_zone('example.org') if $dns->supports('suspend_zone');
 
+  # What the server is doing, and how it is set up
+  my $statistics = $dns->statistics;
+  $dns->set_options(DNS_In_MaxTCP => 50) if $dns->supports('set_options');
+
+  # DNSSEC, on a server that has the API v. 2
+  $dns->create_dnssec_key('example.org', 'ksk-2026', Type => 'KSK');
+  $dns->create_dnssec_key('example.org', 'zsk-2026');
+  $dns->sign_zone('example.org', expire => 30);
+
   # Anything else in the HTTP API, as its documentation writes it
-  my $statistics = $dns->request(GET => '/v2/statistics')->json;
+  my $config = $dns->request(GET => '/getconfig')->text;
 
 =head1 DESCRIPTION
 
@@ -355,7 +389,8 @@ C<delete_zone>, C<suspend_zone> and C<resume_zone>.
 
 =item L<SimpleDNSPlus::Operations::ZoneGroups>
 
-The groups that zones are kept in: C<zone_groups>.
+The groups that zones are kept in: C<zone_groups>, C<add_zone_group>, C<rename_zone_group>
+and C<remove_zone_group>.
 
 =item L<SimpleDNSPlus::Operations::ZoneFiles>
 
@@ -363,16 +398,29 @@ A zone as a zone file: C<zone_file> and C<set_zone_file>.
 
 =item L<SimpleDNSPlus::Operations::Records>
 
-=item L<SimpleDNSPlus::Operations::Hosts>
-
-=item L<SimpleDNSPlus::Operations::ZoneVersions>
-
-=item L<SimpleDNSPlus::Operations::DNSSEC>
+The records of a zone, one by one: C<records>, C<add_record>, C<replace_records>,
+C<remove_records>, C<change_records> and C<set_records>.
 
 =item L<SimpleDNSPlus::Operations::Server>
 
-The places of what is still to come: the records of a zone one by one, the address of a
-host name, the stored versions of a zone, its DNSSEC keys, and the server itself.
+The server itself: C<statistics> and C<clear_cache> on every version, and from 8.0 on
+C<options>, C<set_options>, C<ip_block>, C<set_ip_block>, C<plugins>, C<set_plugins> and
+C<plugin_state>.
+
+=item L<SimpleDNSPlus::Operations::DNSSEC>
+
+The DNSSEC keys of a zone and its signing, from 8.0 on: C<dnssec_keys>, C<dnssec_key>,
+C<create_dnssec_key>, C<update_dnssec_key>, C<delete_dnssec_key>, C<sign_zone> and
+C<dnssec_ds>.
+
+=item L<SimpleDNSPlus::Operations::ZoneVersions>
+
+The versions of a zone that the server has stored, from 6.0 on: C<zone_versions>. The
+records and the zone file of one are read with C<records> and C<zone_file>.
+
+=item L<SimpleDNSPlus::Operations::Hosts>
+
+The place of what is still to come: the address of a host name.
 
 =back
 
@@ -400,7 +448,9 @@ With the errors of L</request> when the server cannot be reached or refuses.
 
 =back
 
-An operation that changes something returns nothing. On a server with only the API v. 1,
+An operation that changes something returns nothing, but for the few that make something
+only the server knows all of, such as the number of a new zone group or a new key, which
+return it. On a server with only the API v. 1,
 some of them take several requests, which are sent one after the other: when one fails,
 what the ones before it did stays done. Each operation says when that is so.
 

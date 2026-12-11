@@ -148,6 +148,23 @@ subtest 'v2: answers in JSON' => sub {
     isa_ok($error, 'SimpleDNSPlus::Error::Parse', "what is not $expected");
     is($error->message, "The answer to GET /v2/zones/x is not $expected", 'says so');
   }
+  my $both = SimpleDNSPlus::API::V2->new(transport => transport_answering([200, "[$json,7]"]));
+  my @exact_items = $both->exact_list(['zonegroups'], x => 1);
+  ok(JSON::PP::is_bool($exact_items[0]{Suspended}), 'an exact list keeps what JSON calls true');
+  is($exact_items[1], 7,                         'and has every item');
+  is(sent($wire[-1]), 'GET /v2/zonegroups?x=1 ', 'it takes a query too');
+  is_deeply([$both->list(['zonegroups'])], [\%plain, 7], 'where a list has 1 and 0');
+  my $list_error = error_of(sub { $object->exact_list(['zones', 'x']) });
+  is($list_error->message, 'The answer to GET /v2/zones/x is not a list', 'what is not a list');
+
+  my $changing = SimpleDNSPlus::API::V2->new(transport => transport_answering([200, $json]));
+  is_deeply($changing->put(['zones', 'x', 'dnsseckeys', 'k'], { Notes => 'n' }),
+    \%plain, 'what is put gives what the server says has become of it, with 1 and 0');
+  is(sent($wire[-1]), 'PUT /v2/zones/x/dnsseckeys/k {"Notes":"n"}', 'and is sent as JSON');
+  my $put_error = error_of(sub { $list->put(['zones', 'x'], {}) });
+  isa_ok($put_error, 'SimpleDNSPlus::Error::Parse', 'an answer to it that is not an object');
+  is($put_error->message, 'The answer to PUT /v2/zones/x is not an object', 'says so');
+
   my $exact_error = error_of(sub { $list->exact_object(['zones', 'x']) });
   is(
     $exact_error->message,
