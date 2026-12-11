@@ -290,20 +290,24 @@ subtest 'what the API v. 1 is asked before a zone file is sent' => sub {
 
 subtest 'what the API v. 2 is asked before a zone file is sent' => sub {
   my %sent_after = (
-    'a zone that is not there' => [$NOT_FOUND, 1],
-    'one with no type'         => [[200, '{}'],                                           1],
-    'a primary zone'           => [[200, '{"Type":"Primary"}'],                           1],
-    'a secondary zone'         => [[200, '{"Type":"Secondary","PrimaryIP":"192.0.2.9"}'], 0],
+    'a zone that is not there' => [$NOT_FOUND, 1, q{}],
+    'one with no type'         => [[200, '{}'],                 1, q{}],
+    'a primary zone'           => [[200, '{"Type":"Primary"}'], 1, q{}],
+    'a secondary zone'         =>
+      [[200, '{"Type":"Secondary","PrimaryIP":"192.0.2.9"}'], 0, 'SimpleDNSPlus::Error::Invalid'],
+    'one whose settings are a list' =>
+      [[200, '[{"Type":"Primary"}]'], 0, 'SimpleDNSPlus::Error::Parse'],
+    'one whose settings are a number' => [[200, '0'], 0, 'SimpleDNSPlus::Error::Parse'],
   );
   for my $what (sort keys %sent_after) {
-    my ($answer, $is_sent) = @{ $sent_after{$what} };
+    my ($answer, $is_sent, $failure) = @{ $sent_after{$what} };
     my ($dns, $sent) =
       Local::Canned->client([$answer, [200, '2026010101']], server_version => '8.0');
     my $outcome = error_of(sub { return $dns->set_zone_file($ZONE, $TEXT) });
     my @put     = $is_sent ? ("PUT /v2/zones/$ZONE/masterfile") : ();
     is_deeply(asked($sent), ["GET /v2/zones/$ZONE", @put],
       "$what: what is sent after its settings");
-    is(ref $outcome, $is_sent ? q{} : 'SimpleDNSPlus::Error::Invalid', 'with the outcome');
+    is(ref $outcome, $failure, 'with the outcome');
   }
 
   my ($dns) = Local::Canned->client([$NOT_FOUND, [200, '2026010101']], server_version => '9.1');

@@ -7,6 +7,7 @@ use warnings;
 use Scalar::Util qw(blessed);
 
 use SimpleDNSPlus::Arguments;
+use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::XML;
 use SimpleDNSPlus::ZoneFile;
@@ -136,6 +137,11 @@ sub _v2_zone_file {
 sub _v2_set_zone_file {
   my ($self, $zone, $text) = @_;
   my $settings = $self->_v2->look_up(['zones', $zone]);
+
+  # Nothing is sent to a zone that cannot be told from a secondary one.
+  SimpleDNSPlus::Error::Parse->throw(
+    message => "The answer to GET /v2/zones/$zone is not an object")
+    if defined $settings && ref $settings ne 'HASH';
   _refuse_secondary($zone) if $settings && ($settings->{Type} // q{}) eq 'Secondary';
   $self->_v2->request(PUT => ['zones', $zone, 'masterfile'], text => $text);
   return;
