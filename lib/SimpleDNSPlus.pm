@@ -299,7 +299,7 @@ server is set up under one. Required.
 
 The user ID and password set in the server's HTTP API options. Both Basic and Digest
 authentication work, with nothing to choose here: the server says which one it wants. Leave
-them out for a server set to no authentication.
+them out for a server set to no authentication. See L</AUTHENTICATION AND HTTPS>.
 
 =item timeout
 
@@ -321,7 +321,8 @@ every server that has it.
 
 Dies with a L<SimpleDNSPlus::Error::Invalid> when an argument is missing, wrong or unknown.
 
-An C<https> address needs L<LWP::Protocol::https> installed.
+An C<https> address needs L<LWP::Protocol::https> installed, and a certificate that can be
+checked: see L</AUTHENTICATION AND HTTPS>.
 
 =head2 server_version
 
@@ -462,6 +463,37 @@ what the ones before it did stays done. Each operation says when that is so.
 Every error is an object of L<SimpleDNSPlus::Error> or of one of its subclasses, thrown
 with C<die>. Uncaught, it reads as a normal Perl error, at the line of your code that made
 the call.
+
+=head1 AUTHENTICATION AND HTTPS
+
+=head2 Basic and Digest
+
+Simple DNS Plus 5.0 and 5.2 ask for Basic authentication and have nothing else. From 5.3
+on, the options of the server say what it asks for: Basic, Digest, Integrated Windows
+authentication, or nothing. The module answers Basic and Digest, whichever the server asks
+for, and each was tried on every version that has it.
+
+With Digest the password itself is never sent. With Basic it goes with every request, in a
+form that anyone who sees the request can read, unless the address is C<https>.
+
+A server set to Integrated Windows authentication asks for C<Negotiate> or C<NTLM>, which
+this module does not do. Every request to it fails with a L<SimpleDNSPlus::Error::HTTP> of
+status 401, and its message says what the server asked for.
+
+=head2 HTTPS
+
+Simple DNS Plus 5.3 and later serve the HTTP API over HTTPS when the "URL prefix" in their
+options begins with C<https://> and Windows has a certificate bound to that port
+(C<netsh http add sslcert>): the server has no setting of its own for the certificate. 5.0
+and 5.2 have plain HTTP only. The module was tried over HTTPS against 5.3, 6.0, 8.0 and 9.1.
+
+The certificate of the server is checked, as L<LWP::UserAgent> does. When it is signed by an
+authority of your own, or by the server itself, say what to trust:
+
+  $dns->user_agent->ssl_opts(SSL_ca_file => 'our-ca.pem');
+
+A certificate that cannot be checked makes every request fail with a
+L<SimpleDNSPlus::Error::Transport> that says C<certificate verify failed>.
 
 =head1 BEHIND A REVERSE PROXY
 

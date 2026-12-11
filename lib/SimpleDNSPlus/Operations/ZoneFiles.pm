@@ -71,9 +71,9 @@ sub _zone_file_for {
   return $zone_file;
 }
 
-# The records of a secondary zone are the ones of its primary. What either API does when
-# it is sent others was not tried, since changing the type of a zone has stopped a server:
-# both are asked what the zone is first, and neither is sent this.
+# The records of a secondary zone are the ones of its primary. Sent a zone file for one, v2
+# refuses it, but v1 answers that all is well and makes the zone a primary one: both are
+# asked what the zone is first, and neither is sent this.
 sub _refuse_secondary {
   my ($zone) = @_;
   return $CHECK->refuse('zone',

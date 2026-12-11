@@ -338,8 +338,8 @@ connection that is closed. The module expects that: when such an option is among
 changes and the connection is closed without an answer, C<set_options> returns as it does
 after any change. It cannot ask the server whether the change was made, since the way to
 reach it may be what has changed. Make a new L<SimpleDNSPlus> object for the server as it
-is now, and look at its L</options>. This was seen with C<HTTPAPI_Auth>, by hand; the
-tests of this module do not change these options on real servers.
+is now, and look at its L</options>. This was seen with C<HTTPAPI_Auth> on 8.0 and 9.1 and
+with C<HTTPAPI_EnableV1> on 9.1.
 
 Simple DNS Plus 8.0 and later.
 
