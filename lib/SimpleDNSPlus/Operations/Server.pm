@@ -10,7 +10,7 @@ use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::Settings;
 
-our $VERSION = '3.99_01';
+our $VERSION = '4.00';
 
 SimpleDNSPlus::Operations->declare(
   clear_cache  => { v1 => '5.0', v2 => '8.0' },

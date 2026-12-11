@@ -10,7 +10,7 @@ use overload
   bool     => sub { 1 },
   fallback => 1;
 
-our $VERSION = '3.99_01';
+our $VERSION = '4.00';
 
 sub new {
   my ($class, %fields) = @_;

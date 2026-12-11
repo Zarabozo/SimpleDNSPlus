@@ -6,7 +6,7 @@ use warnings;
 
 use SimpleDNSPlus::Error::Invalid;
 
-our $VERSION = '3.99_01';
+our $VERSION = '4.00';
 
 my $HIGHEST_BYTE = 255;
 my $IPV6_GROUPS  = 8;

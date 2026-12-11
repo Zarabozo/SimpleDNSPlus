@@ -11,7 +11,7 @@ use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::Operations;
 
-our $VERSION = '3.99_01';
+our $VERSION = '4.00';
 
 SimpleDNSPlus::Operations->declare(
   create_zone  => { v1 => '5.0', v2 => '8.0' },
