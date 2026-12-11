@@ -39,7 +39,13 @@ sub look_up {
 
 sub list {
   my ($self, $path, %query) = @_;
-  my $items = $self->data($path, %query);
+  my @items = map { _plain($_) } $self->exact_list($path, %query);
+  return @items;
+}
+
+sub exact_list {
+  my ($self, $path, %query) = @_;
+  my $items = $self->request(GET => $path, query => \%query)->json;
   return @{$items} if ref $items eq 'ARRAY';
   return _refuse_answer($path, 'a list');
 }
@@ -147,6 +153,13 @@ dies with a L<SimpleDNSPlus::Error::Parse> when the answer is something else.
 Like L</object>, with what JSON writes as C<true> and C<false> left as L<JSON::PP> reads
 them. It is for an object that is sent back to the server with something changed in it, so
 that the rest goes back as it came.
+
+=head2 exact_list
+
+  my @groups = $api->exact_list(\@path);
+
+Like L</list>, with C<true> and C<false> left as they are, for a list that is sent back to
+the server with something changed in it.
 
 =head2 look_up
 
