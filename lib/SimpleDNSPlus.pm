@@ -187,7 +187,8 @@ lists, makes, changes and removes its zones, reads and replaces a zone as a zone
 lists, adds, replaces and removes the records of a zone, lists, adds, renames and removes
 its zone groups, reads its statistics, clears its cache,
 reads and changes its options, its IP blocking and its plug-ins, makes the DNSSEC keys of
-a zone and signs it, and sends any other request as it is told to.
+a zone and signs it, lists the versions of a zone that the server has stored, and sends any
+other request as it is told to.
 
 =head1 SYNOPSIS
 
@@ -232,7 +233,7 @@ a zone and signs it, and sends any other request as it is told to.
   $dns->sign_zone('example.org', expire => 30);
 
   # Anything else in the HTTP API, as its documentation writes it
-  my $versions = $dns->request(GET => '/v2/zones/example.org/versions')->json;
+  my $config = $dns->request(GET => '/getconfig')->text;
 
 =head1 DESCRIPTION
 
@@ -412,12 +413,14 @@ The DNSSEC keys of a zone and its signing, from 8.0 on: C<dnssec_keys>, C<dnssec
 C<create_dnssec_key>, C<update_dnssec_key>, C<delete_dnssec_key>, C<sign_zone> and
 C<dnssec_ds>.
 
-=item L<SimpleDNSPlus::Operations::Hosts>
-
 =item L<SimpleDNSPlus::Operations::ZoneVersions>
 
-The places of what is still to come: the address of a host name and the stored versions of
-a zone.
+The versions of a zone that the server has stored, from 6.0 on: C<zone_versions>. The
+records and the zone file of one are read with C<records> and C<zone_file>.
+
+=item L<SimpleDNSPlus::Operations::Hosts>
+
+The place of what is still to come: the address of a host name.
 
 =back
 

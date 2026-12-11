@@ -23,26 +23,28 @@ use lib "$Bin/lib", "$Bin/../lib", "$Bin/../t/lib";
 use Getopt::Long qw(GetOptions);
 use IO::Handle   ();
 
-use Capture::Module::ZoneFiles  ();
-use Capture::Module::DNSSEC     ();
-use Capture::Module::Records    ();
-use Capture::Module::Server     ();
-use Capture::Module::ZoneGroups ();
-use Capture::Module::Zones      ();
-use Capture::Recorder           ();
-use Capture::ScenarioV1         ();
-use Capture::ScenarioV2         ();
+use Capture::Module::ZoneFiles    ();
+use Capture::Module::DNSSEC       ();
+use Capture::Module::Records      ();
+use Capture::Module::Server       ();
+use Capture::Module::ZoneGroups   ();
+use Capture::Module::ZoneVersions ();
+use Capture::Module::Zones        ();
+use Capture::Recorder             ();
+use Capture::ScenarioV1           ();
+use Capture::ScenarioV2           ();
 
 our $VERSION = '0.001';
 
 # The scenario that records the module at work on each area of the server.
 my %MODULE_AREA = (
-  'zone-files'  => \&Capture::Module::ZoneFiles::run,
-  'dnssec'      => \&Capture::Module::DNSSEC::run,
-  'records'     => \&Capture::Module::Records::run,
-  'server'      => \&Capture::Module::Server::run,
-  'zone-groups' => \&Capture::Module::ZoneGroups::run,
-  'zones'       => \&Capture::Module::Zones::run,
+  'zone-files'    => \&Capture::Module::ZoneFiles::run,
+  'dnssec'        => \&Capture::Module::DNSSEC::run,
+  'records'       => \&Capture::Module::Records::run,
+  'server'        => \&Capture::Module::Server::run,
+  'zone-groups'   => \&Capture::Module::ZoneGroups::run,
+  'zone-versions' => \&Capture::Module::ZoneVersions::run,
+  'zones'         => \&Capture::Module::Zones::run,
 );
 
 STDOUT->autoflush(1);
