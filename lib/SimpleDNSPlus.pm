@@ -182,13 +182,7 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 
 =head1 VERSION
 
-Version 0.001. This is a development version: it finds out which server it is talking to,
-lists, makes, changes and removes its zones, reads and replaces a zone as a zone file,
-lists, adds, replaces and removes the records of a zone, lists, adds, renames and removes
-its zone groups, reads its statistics, clears its cache,
-reads and changes its options, its IP blocking and its plug-ins, makes the DNSSEC keys of
-a zone and signs it, lists the versions of a zone that the server has stored, and sends any
-other request as it is told to.
+Version 0.001.
 
 =head1 SYNOPSIS
 
@@ -465,7 +459,55 @@ what the ones before it did stays done. Each operation says when that is so.
 
 Every error is an object of L<SimpleDNSPlus::Error> or of one of its subclasses, thrown
 with C<die>. Uncaught, it reads as a normal Perl error, at the line of your code that made
-the call.
+the call. Caught, its class says what went wrong:
+
+=over
+
+=item L<SimpleDNSPlus::Error::Invalid>
+
+An argument is missing or cannot be right. Nothing was sent to the server. C<argument> is
+the name of the one that was refused.
+
+=item L<SimpleDNSPlus::Error::Unsupported>
+
+The version of the server does not have the operation, or cannot do what one of its
+arguments asks. Nothing was sent. C<operation> and C<server_version> say which and where.
+
+=item L<SimpleDNSPlus::Error::HTTP>
+
+The server answered with an error: C<status> is 401 for a wrong user name or password, 404
+for a zone or anything else that is not there, and 400 or 406 for a request it refuses.
+C<body> is what it said.
+
+=item L<SimpleDNSPlus::Error::Transport>
+
+No answer came: the server could not be reached, did not answer in time, or its
+certificate could not be checked.
+
+=item L<SimpleDNSPlus::Error::Parse>
+
+An answer of the server, or a zone file, could not be read.
+
+=back
+
+All of them have C<message>, the text without the file and the line.
+
+  use Scalar::Util qw(blessed);
+
+  my $made = eval { $dns->create_zone('example.com'); 1 };
+  if (!$made) {
+    my $error = $@;
+    die $error if !blessed $error || !$error->isa('SimpleDNSPlus::Error');
+    if ($error->isa('SimpleDNSPlus::Error::HTTP')) {
+      warn 'The server refused: ', $error->message, "\n";
+    }
+    elsif ($error->isa('SimpleDNSPlus::Error::Transport')) {
+      warn "The server cannot be reached\n";
+    }
+    else {
+      die $error;
+    }
+  }
 
 =head1 AUTHENTICATION AND HTTPS
 
@@ -565,6 +607,19 @@ Have the proxy itself decide who may reach the API.
 Move to a later version of Simple DNS Plus.
 
 =back
+
+=head1 SEE ALSO
+
+L<SimpleDNSPlus::Compatibility>, for what works on which version of the server.
+
+L<SimpleDNSPlus::ZoneFile> and L<SimpleDNSPlus::Record>, which read and write zone files
+with no server at all.
+
+L<SimpleDNSPlus::Error> and L<SimpleDNSPlus::Response>, for what the methods throw and what
+L</request> returns.
+
+L<https://simpledns.plus/>, the home of Simple DNS Plus, where the HTTP API itself is
+documented.
 
 =head1 SUPPORT
 

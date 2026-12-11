@@ -155,7 +155,7 @@ SimpleDNSPlus::Server - What is known about the server: its version and its API
 Simple DNS Plus has had two HTTP APIs, and what each can do has changed from version to
 version. This object finds out which server L<SimpleDNSPlus> is talking to, so that the
 rest of the module can choose how to ask for something. It is used by L<SimpleDNSPlus>
-itself, which has methods for what it knows: L<SimpleDNSPlus/version> and
+itself, which has methods for what it knows: L<SimpleDNSPlus/server_version> and
 L<SimpleDNSPlus/api>.
 
 Nothing is asked of the server until something has to be known, and then it is one request,
