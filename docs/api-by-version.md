@@ -276,6 +276,19 @@ file of its target. Asking for the aliases of an alias returns the target.
   the zone name: `nodot.example.com` in `example.com` becomes `nodot.example.com.example.com`.
   `@` is the zone itself.
 - The type is not case sensitive.
+- 5.0 does not keep the `comment` of `addrecord` and `updaterecord`: it writes one of its
+  own on the record, `Added via HTTP API at <date and time>`. From 5.2 on the comment that
+  was sent is kept. A comment in a zone file is kept by 5.0 too.
+- A record added with no `ttl` has the `$TTL` of the zone file, on 5.0 to 6.0: it is written
+  with no TTL on its line, and answered over DNS with that `$TTL`.
+- `removerecord` reads `data` as `addrecord` does, so a record is found by what its data
+  means and not by its text: `2001:DB8:0:0:0:0:0:1` removes the record written as
+  `2001:db8::1`, and `10 mail` the MX record of `10 mail.example.com.` in `example.com`. A
+  domain name in the data of a record that has no dot at its end is completed with the name
+  of the zone.
+- `addrecord` to a zone that is not there is 406 `zone does not exist`, where reading its
+  zone file is 404.
+- Each command is one change. Of several commands, the ones before a refused one are done.
 - `updatehost` without `data`, with empty `data`, or with data that is not an address removes
   the host's addresses and answers 200. A mistyped address therefore deletes the record. This
   was not tried on 9.1, where the v2 form of the request stops the server (see the last
@@ -296,6 +309,35 @@ Record types `addrecord` accepts:
 "No" here means the sample record was refused, with `invalid record type` or, for SSHFP on every
 version and ALIAS from 5.3 on, `invalid record data`. Several other spellings of the data were
 tried by hand on 6.0 and refused the same way. v2 gives the same table on 8.0 and 9.1.
+
+Every type of the table of the next section was later sent with `addrecord` to 5.0, 5.2, 5.3
+and 6.0, and with a v2 `PATCH` to 9.1, each to the versions that keep it in a zone file: all
+were taken and read back with their type. So a version takes in one record what it keeps in a
+zone file, with one exception: the generic form of RFC 3597 (`TYPE65534` with
+`\# 4 0A000001`), which every version keeps in a zone file, is refused by `addrecord`,
+`updaterecord` and `removerecord` with data (406 `invalid record data`) and by a v2 `PATCH`
+that has its data (400 `Failed to parse record data`). Such a record is removed by its name and
+type, without data, through both.
+
+The data that reads back is the server's way of writing what was sent: hexadecimal in capitals
+(DS, DLV), `0 07` for `0 7` in a LOC record, an NSAP address without its dots, base 32 in
+small letters (NSEC3), quotes around a TXT text that had none.
+
+#### Records of one name and type with different TTLs
+
+Each record keeps the TTL it was given, and the records of one name and type are answered
+with one TTL in a DNS query, as RFC 2181 wants. Asked over DNS after adding two A records of
+a name with different TTLs:
+
+| | 5.0, 5.3, 6.0 | 9.1 |
+|---|---|---|
+| TTL of both records in the answer | the lowest of the two | the one of the first record |
+
+The zone file that 6.0 and 9.1 write has one TTL at most for such a set, on its first line, and
+none on the lines after it, which a reader takes for the `$TTL` of the file (9.1 itself does,
+when it is sent such a file). So the TTL of each record of the set is not in the file: 9.1
+lists the TTL of each in `GET .../records`, and on 6.0 there is no way to read them. 5.3
+writes the TTL of each record on its line; what 5.0 and 5.2 write was not looked at.
 
 ### Record types in a zone file
 
@@ -433,7 +475,8 @@ written without the `/v2` prefix.
   then returns every zone.
 - **A zone name is not checked.** `PUT /zones/not a zone name!` answers 204 and creates a zone
   called `notazonename!`.
-- `GET .../records` of a suspended zone answers 200 with an empty body, not `[]`.
+- `GET .../records` of a suspended zone gives its records, as `GET .../masterfile` gives its
+  zone file.
 - An IDN zone has its Unicode form in `IDN` next to the `xn--` name.
 
 ### Zone groups
@@ -457,6 +500,10 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
   accepted. A relative name or `@` is refused: `Does not belong in zone`. This is the opposite
   of v1, where names are relative.
 - `Type` must be upper case here; v1 accepts lower case.
+- A record added with no `TTL` gets the `DefaultTTL` of the settings of the zone, which is
+  10800 on a 9.1 for a zone made of a zone file, whatever the `$TTL` of that file: the record
+  is written with `10800` on its line under a `$TTL 7200`. Through v1, such a record has the
+  `$TTL` of the file.
 - `PATCH` takes a list of changes applied together: an item adds a record, and an item with
   `"Remove":true` removes the records that match what it names (name; name and type; or name,
   type and data). One bad item refuses the whole list, and the message names it:
