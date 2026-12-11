@@ -15,7 +15,8 @@ use SimpleDNSPlus::Operations;
 # the error for an operation a server lacks.
 
 my @OPERATIONS = qw(
-  create_zone delete_zone resume_zone suspend_zone update_zone zone zone_groups zone_state zones
+  create_zone delete_zone resume_zone set_zone_file suspend_zone update_zone zone zone_file
+  zone_groups zone_state zones
 );
 
 # What came after 5.0, with the version that brought it to the API v. 1.
