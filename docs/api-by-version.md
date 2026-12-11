@@ -263,8 +263,8 @@ file of its target. Asking for the aliases of an alias returns the target.
 `zoneversions?zone=` gives `<zoneversions zone><version serial timeutc current description
 /></zoneversions>`, and `getzoneversion?zone=&serial=` gives that version's zone file.
 
-- The versions are listed from the first to the last, through v1 on 6.0 and through v2 on
-  9.1. `current` is `true` for one of them and `false` for the others.
+- The versions are listed from the first to the last, through v1 on 6.0 and 8.0 and through
+  v2 on 8.0 and 9.1. `current` is `true` for one of them and `false` for the others.
 - A zone that was just made has one version, `Zone added through HTTP API (v. 1)`. Each
   change leaves another, described by the command that made it: `Zone updated by HTTP API
   v. 1 'addrecord' command`. v2 writes `Zone added through HTTP API (v. 2)` and `Zone updated
@@ -321,10 +321,10 @@ Record types `addrecord` accepts:
 version and ALIAS from 5.3 on, `invalid record data`. Several other spellings of the data were
 tried by hand on 6.0 and refused the same way. v2 gives the same table on 8.0 and 9.1.
 
-Every type of the table of the next section was later sent with `addrecord` to 5.0, 5.2, 5.3
-and 6.0, and with a v2 `PATCH` to 9.1, each to the versions that keep it in a zone file: all
-were taken and read back with their type. So a version takes in one record what it keeps in a
-zone file, with one exception: the generic form of RFC 3597 (`TYPE65534` with
+Every type of the table of the next section was later sent with `addrecord` to 5.0, 5.2, 5.3,
+6.0 and 8.0, and with a v2 `PATCH` to 8.0 and 9.1, each to the versions that keep it in a zone
+file: all were taken and read back with their type. So a version takes in one record what it
+keeps in a zone file, with one exception: the generic form of RFC 3597 (`TYPE65534` with
 `\# 4 0A000001`), which every version keeps in a zone file, is refused by `addrecord`,
 `updaterecord` and `removerecord` with data (406 `invalid record data`) and by a v2 `PATCH`
 that has its data (400 `Failed to parse record data`). Such a record is removed by its name and
@@ -340,14 +340,16 @@ Each record keeps the TTL it was given, and the records of one name and type are
 with one TTL in a DNS query, as RFC 2181 wants. Asked over DNS after adding two A records of
 a name with different TTLs:
 
-| | 5.0, 5.3, 6.0 | 9.1 |
+| | 5.0, 5.3, 6.0, 8.0 | 9.1 |
 |---|---|---|
 | TTL of both records in the answer | the lowest of the two | the one of the first record |
 
-The zone file that 6.0 and 9.1 write has one TTL at most for such a set, on its first line, and
-none on the lines after it, which a reader takes for the `$TTL` of the file (9.1 itself does,
-when it is sent such a file). So the TTL of each record of the set is not in the file: 9.1
-lists the TTL of each in `GET .../records`, and on 6.0 there is no way to read them. 5.3
+The zone file that 6.0, 8.0 and 9.1 write has one TTL at most for such a set, on its first
+line, and none on the lines after it, which a reader takes for the `$TTL` of the file (8.0 and
+9.1 themselves do, when they are sent such a file). So the TTL of each record of the set is not
+in the file: 8.0 and 9.1 list the TTL of each in `GET .../records`, and on 6.0 there is no way
+to read them. 8.0 answers a DNS query as 6.0 does, whichever API the records were added
+through. 5.3
 writes the TTL of each record on its line; what 5.0 and 5.2 write was not looked at.
 
 ### Record types in a zone file
@@ -367,15 +369,15 @@ The table above holds for zone files too: what `addrecord` refuses, a zone file 
 
 A client that sends a zone file can only know what was kept by reading the zone back.
 
-More types were tried in a zone file alone, one record of each, on 5.0, 5.2, 5.3, 6.0 and 9.1
-(8.0 was not there to be asked):
+More types were tried in a zone file alone, one record of each, on every version. 8.0 did
+with each of them what 6.0 does, through both of its APIs:
 
-| Type | 5.0 | 5.2 | 5.3 | 6.0 | 9.1 |
-|---|---|---|---|---|---|
-| A6, ATMA, MB, MG, MINFO, MR, NSAP, RT, X25 | kept | kept | kept | kept | kept |
-| DHCID, DLV, NSEC, NSEC3, NSEC3PARAM | dropped | kept | kept | kept | kept |
-| CERT, DNSKEY, RRSIG | dropped | dropped | dropped | dropped | kept |
-| APL, CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG, SMIMEA, WKS | dropped | dropped | dropped | dropped | dropped |
+| Type | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|---|---|---|---|---|---|
+| A6, ATMA, MB, MG, MINFO, MR, NSAP, RT, X25 | kept | kept | kept | kept | kept | kept |
+| DHCID, DLV, NSEC, NSEC3, NSEC3PARAM | dropped | kept | kept | kept | kept | kept |
+| CERT, DNSKEY, RRSIG | dropped | dropped | dropped | dropped | dropped | kept |
+| APL, CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG, SMIMEA, WKS | dropped | dropped | dropped | dropped | dropped | dropped |
 
 A second form of SSHFP (`4 2` and 64 hexadecimal digits) was dropped like the first. "Dropped"
 is what happened to the one record that was sent: a type may have another form that a server
@@ -499,9 +501,9 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
 
 - Two items with the same `ID` or the same `Name` are refused: 400
   `Failed to parse zone groups: An item with the same key has already been added.` (8.0, 9.1).
-  Names that differ only in case are the same name (9.1; not tried on 8.0).
+  Names that differ only in case are the same name (8.0, 9.1).
 - A name is kept as it is sent, with characters outside ASCII and with spaces at its ends
-  (9.1).
+  (8.0, 9.1).
 - Since the request replaces every group, a client that changes one reads them all first and
   sends them back. Two clients doing that at once can undo each other's change.
 
@@ -512,9 +514,9 @@ and the client chooses the ID. A list that leaves out a group with zones is refu
   of v1, where names are relative.
 - `Type` must be upper case here; v1 accepts lower case.
 - A record added with no `TTL` gets the `DefaultTTL` of the settings of the zone, which is
-  10800 on a 9.1 for a zone made of a zone file, whatever the `$TTL` of that file: the record
-  is written with `10800` on its line under a `$TTL 7200`. Through v1, such a record has the
-  `$TTL` of the file.
+  10800 on 8.0 and 9.1 for a zone made of a zone file, whatever the `$TTL` of that file: the
+  record is written with `10800` on its line under a `$TTL 7200`. Through v1, such a record
+  has the `$TTL` of the file, on 8.0 too.
 - `PATCH` takes a list of changes applied together: an item adds a record, and an item with
   `"Remove":true` removes the records that match what it names (name; name and type; or name,
   type and data). One bad item refuses the whole list, and the message names it:
