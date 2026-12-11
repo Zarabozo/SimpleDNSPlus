@@ -9,7 +9,7 @@ use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::Record;
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 SimpleDNSPlus::Operations->declare(
   update_host => { v1 => '5.0', v2 => '8.0' },

@@ -9,7 +9,7 @@ use SimpleDNSPlus::Error::Invalid;
 use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::XML::Element;
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 my $NAME   = qr/(?:[^\W\d]|:)[\w:.\-]*/;
 my %ENTITY = (amp => q{&}, lt => q{<}, gt => q{>}, quot => q{"}, apos => q{'});

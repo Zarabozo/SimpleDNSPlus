@@ -8,7 +8,7 @@ use JSON::PP ();
 
 use SimpleDNSPlus::Error::Parse;
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 # Every server that has this API has it under this prefix, wherever else it may be.
 my $PREFIX    = 'v2';

@@ -4,7 +4,7 @@ use 5.014;
 use strict;
 use warnings;
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 # The parts are copied so that the element owns what it holds.
 sub new {

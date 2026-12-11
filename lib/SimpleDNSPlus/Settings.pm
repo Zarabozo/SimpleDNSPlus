@@ -8,7 +8,7 @@ use JSON::PP ();
 
 use SimpleDNSPlus::Arguments;
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 my $CHECK  = 'SimpleDNSPlus::Arguments';
 my $JSON   = JSON::PP->new->allow_nonref;

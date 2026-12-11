@@ -27,7 +27,7 @@ use parent qw(
   SimpleDNSPlus::Operations::Zones
 );
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 my $CHECK = 'SimpleDNSPlus::Arguments';
 
@@ -182,7 +182,7 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 
 =head1 VERSION
 
-Version 0.001.
+Version 3.99_01.
 
 =head1 SYNOPSIS
 

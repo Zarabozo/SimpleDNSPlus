@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'SimpleDNSPlus::Error';
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 sub line_number { return $_[0]{line_number} }
 

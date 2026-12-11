@@ -99,7 +99,11 @@ subtest 'new: the other arguments' => sub {
   my $agent     = $transport->user_agent;
   isa_ok($agent, 'SimpleDNSPlus::UserAgent');
   is($agent->timeout, 60, 'timeout is 60 seconds when not given');
-  like($agent->agent, qr{\ASimpleDNSPlus/\d+[.]\d+ libwww-perl/}, 'the agent names the module');
+  like(
+    $agent->agent,
+    qr{\ASimpleDNSPlus/\Q$SimpleDNSPlus::Transport::VERSION\E libwww-perl/},
+    'the agent names the module and its version'
+  );
   is_deeply($agent->requests_redirectable, [], 'no method is redirected');
 
   is(SimpleDNSPlus::Transport->new(url => $URL, timeout => 5)->user_agent->timeout, 5, 'timeout');

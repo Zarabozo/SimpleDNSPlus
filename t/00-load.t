@@ -22,8 +22,26 @@ for my $module (@modules) {
   is($module->VERSION, SimpleDNSPlus->VERSION, "$module has the version of the distribution");
 }
 
-like(SimpleDNSPlus->VERSION, qr/\A\d+[.]\d{3}\z/, 'version uses the three-decimal format');
+# Two decimals, and an underscore with two more digits in a trial release.
+like(
+  SimpleDNSPlus->VERSION,
+  qr/\A\d+[.]\d{2}(?:_\d{2})?\z/,
+  'the version is written as 4.00 or 3.99_01'
+);
+like(
+  documented_version(),
+  qr/\AVersion \Q$SimpleDNSPlus::VERSION\E[.]\z/,
+  'the documentation names the same version'
+);
 
 diag("Testing SimpleDNSPlus $SimpleDNSPlus::VERSION on Perl $] ($^O)");
 
 done_testing;
+
+sub documented_version {
+  open my $handle, '<', $INC{'SimpleDNSPlus.pm'} or die "Cannot read the module: $!\n";
+  my $page = do { local $/ = undef; <$handle> };
+  close $handle or die "Cannot read the module: $!\n";
+  my ($paragraph) = $page =~ /^=head1 VERSION\n\n(.+)$/m;
+  return $paragraph // 'no VERSION section';
+}

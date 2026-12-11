@@ -6,7 +6,7 @@ use warnings;
 
 use SimpleDNSPlus::Error::Invalid;
 
-our $VERSION = '0.001';
+our $VERSION = '3.99_01';
 
 # The largest TTL a DNS record can carry (RFC 2181, section 8).
 my $MAX_TTL = 2**31 - 1;
