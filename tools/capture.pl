@@ -24,6 +24,7 @@ use Getopt::Long qw(GetOptions);
 use IO::Handle   ();
 
 use Capture::Module::ZoneFiles  ();
+use Capture::Module::Server     ();
 use Capture::Module::ZoneGroups ();
 use Capture::Module::Zones      ();
 use Capture::Recorder           ();
@@ -35,6 +36,7 @@ our $VERSION = '0.001';
 # The scenario that records the module at work on each area of the server.
 my %MODULE_AREA = (
   'zone-files'  => \&Capture::Module::ZoneFiles::run,
+  'server'      => \&Capture::Module::Server::run,
   'zone-groups' => \&Capture::Module::ZoneGroups::run,
   'zones'       => \&Capture::Module::Zones::run,
 );

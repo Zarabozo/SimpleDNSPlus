@@ -131,8 +131,9 @@ sub _answer {
   push @{ $self->{requests} }, $request;
   my $body = Encode::decode('UTF-8', $request->content);
 
-  # In a list, content_type gives the parameters of the type as well.
-  my $type = $request->content_type;
+  # In a list, content_type gives the parameters of the type as well. A recording has no
+  # type for a request with no body, such as the empty form of a command with no parameters.
+  my $type = length $body ? $request->content_type : undef;
   my $key  = _key($credentials, $request->method, $request->uri->path_query, $type, $body);
 
   my @matches = grep { $self->{exchanges}[$_]{key} eq $key } 0 .. $#{ $self->{exchanges} };
