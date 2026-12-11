@@ -23,18 +23,20 @@ use lib "$Bin/lib", "$Bin/../lib", "$Bin/../t/lib";
 use Getopt::Long qw(GetOptions);
 use IO::Handle   ();
 
-use Capture::Module::ZoneFiles ();
-use Capture::Module::Zones     ();
-use Capture::Recorder          ();
-use Capture::ScenarioV1        ();
-use Capture::ScenarioV2        ();
+use Capture::Module::ZoneFiles  ();
+use Capture::Module::ZoneGroups ();
+use Capture::Module::Zones      ();
+use Capture::Recorder           ();
+use Capture::ScenarioV1         ();
+use Capture::ScenarioV2         ();
 
 our $VERSION = '0.001';
 
 # The scenario that records the module at work on each area of the server.
 my %MODULE_AREA = (
-  'zone-files' => \&Capture::Module::ZoneFiles::run,
-  'zones'      => \&Capture::Module::Zones::run,
+  'zone-files'  => \&Capture::Module::ZoneFiles::run,
+  'zone-groups' => \&Capture::Module::ZoneGroups::run,
+  'zones'       => \&Capture::Module::Zones::run,
 );
 
 STDOUT->autoflush(1);

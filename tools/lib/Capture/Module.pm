@@ -100,6 +100,23 @@ sub _v2_groups {
   return JSON::PP->new->utf8->decode($answer->content);
 }
 
+# Removes the zone groups with these names, in whatever case, where they are there.
+sub remove_groups_named {
+  my ($rec, $api, @names) = @_;
+  my %is_wanted = map { lc $_ => 1 } @names;
+  if ($api eq 'v2') {
+    my @kept = grep { !$is_wanted{ lc $_->{Name} } } @{ _v2_groups($rec) };
+    $rec->request('clean', 'PUT', '/v2/zonegroups', json => \@kept, record => 0);
+    return;
+  }
+  my $list = $rec->request('groups', 'GET', '/zonegrouplist', record => 0)->decoded_content;
+  for my $line (split /\r?\n/, $list) {
+    my ($id, $name) = $line =~ /\A(\d+)\s+(.*?)\s*\z/ or next;
+    remove_group($rec, $api, $id) if $is_wanted{ lc $name };
+  }
+  return;
+}
+
 sub remove_group {
   my ($rec, $api, $group) = @_;
   if ($api eq 'v1') {
