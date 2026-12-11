@@ -19,7 +19,8 @@ my @OPERATIONS = qw(
   delete_dnssec_key delete_zone dnssec_ds dnssec_key dnssec_keys ip_block options plugin_state
   plugins records remove_records remove_zone_group rename_zone_group replace_records resume_zone
   set_ip_block set_options set_plugins set_records set_zone_file sign_zone statistics
-  suspend_zone update_dnssec_key update_zone zone zone_file zone_groups zone_state zones
+  suspend_zone update_dnssec_key update_zone zone zone_file zone_groups zone_state
+  zone_versions zones
 );
 
 # What only the API v. 2 has.
@@ -29,8 +30,13 @@ my %IS_V2_ONLY = map { $_ => 1 } qw(
 );
 
 # What came after 5.0, with the version that brought it to the API v. 1.
-my %FIRST_V1_VERSION = map { $_ => '5.2' }
-  qw(add_zone_group remove_zone_group rename_zone_group resume_zone suspend_zone zone_groups zone_state);
+my %FIRST_V1_VERSION = (
+  (
+    map { $_ => '5.2' }
+      qw(add_zone_group remove_zone_group rename_zone_group resume_zone suspend_zone zone_groups zone_state)
+  ),
+  zone_versions => '6.0',
+);
 
 sub error_of {
   my ($code) = @_;
@@ -167,7 +173,7 @@ subtest 'supports, on every recorded server' => sub {
     my $dns    = Local::Replay->new(server => $name)->client;
     my $has_v2 = $name =~ /\A[89]/;
     for my $operation (@OPERATIONS) {
-      my $expected = $name eq '5.0' && $FIRST_V1_VERSION{$operation} ? 0 : 1;
+      my $expected = $has_v2 || $name >= ($FIRST_V1_VERSION{$operation} // 0) ? 1 : 0;
       $expected = 0 if $IS_V2_ONLY{$operation} && !$has_v2;
       is($dns->supports($operation), $expected, "$name: $operation " . ($expected ? 'yes' : 'no'));
     }

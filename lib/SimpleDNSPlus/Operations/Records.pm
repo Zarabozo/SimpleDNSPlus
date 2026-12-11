@@ -24,8 +24,9 @@ SimpleDNSPlus::Operations->declare(
 
 my $CHECK = 'SimpleDNSPlus::Arguments';
 
-my %IS_RECORD_FIELD  = map { $_ => 1 } qw(Name Type TTL Data Comment);
-my %IS_REMOVAL_FIELD = map { $_ => 1 } qw(Remove Name Type Data);
+my %IS_RECORDS_OPTION = (version => 1);
+my %IS_RECORD_FIELD   = map { $_ => 1 } qw(Name Type TTL Data Comment);
+my %IS_REMOVAL_FIELD  = map { $_ => 1 } qw(Remove Name Type Data);
 
 # The fields of a record as SimpleDNSPlus::Record names them, and as they are named here.
 # 'records' is all of them, which is what a zone without an SOA record is refused for.
@@ -37,6 +38,9 @@ my %GIVEN_AS = (
   comment => 'Comment',
   records => 'records',
 );
+
+# A server stores the versions that a zone has had from 6.0 on.
+my $FIRST_WITH_VERSIONS = '6.0';
 
 # 5.0 does not keep the comment that comes with a record in a command: it writes one of
 # its own, which says when the record was added.
@@ -52,8 +56,13 @@ my $NEEDS_A_ZONE_FILE = 'a zone file, which set_records and set_zone_file send';
 my %ANY_RECORD = (type => 'A', data => q{-});
 
 sub records {
-  my ($self, $name) = @_;
-  return $self->_perform('records', $CHECK->zone_name($name));
+  my ($self, $name, %options) = @_;
+  my $zone = $CHECK->zone_name($name);
+  $CHECK->refuse_unknown(\%options, \%IS_RECORDS_OPTION);
+  my $version = $options{version};
+  $version = $CHECK->number(version => $version, 'the serial number of a stored version')
+    if defined $version;
+  return $self->_perform('records', $zone, $version);
 }
 
 sub add_record {
@@ -255,8 +264,11 @@ sub _text {
 # This API has no list of records: the zone file is read, which gives them in the same
 # terms. A record that is read from a zone file always has a TTL.
 sub _v1_records {
-  my ($self, $zone) = @_;
-  my $text = $self->_v1->ask('getzone', zone => $zone)->text;
+  my ($self, $zone, $version) = @_;
+  $self->_refuse_unsupported('records', 'version', "Simple DNS Plus $FIRST_WITH_VERSIONS")
+    if defined $version && !$self->_server_has($FIRST_WITH_VERSIONS);
+  my $command = defined $version ? 'getzoneversion' : 'getzone';
+  my $text    = $self->_v1->ask($command, zone => $zone, serial => $version)->text;
   my @described =
     map { _addition($_) } SimpleDNSPlus::ZoneFile->parse(zone => $zone, text => $text)->records;
   return @described;
@@ -339,8 +351,8 @@ sub _records_path {
 }
 
 sub _v2_records {
-  my ($self, $zone) = @_;
-  return $self->_v2->list(_records_path($zone));
+  my ($self, $zone, $version) = @_;
+  return $self->_v2->list(_records_path($zone), version => $version);
 }
 
 # One request for all the changes, which the server makes together or not at all.
@@ -470,6 +482,7 @@ not make a change is passed on as it is: see L</ERRORS>.
 =head2 records
 
   my @records = $dns->records('example.com');
+  my @records = $dns->records('example.com', version => 2026010101);
 
 The records of a zone, each as a hash reference:
 
@@ -490,6 +503,13 @@ returned in the same terms, so the result is the same through either API.
 
 A suspended zone gives its records as any other.
 
+With C<version>, the records are the ones of a version of the zone that the server has
+stored, named by its serial number:
+L<SimpleDNSPlus::Operations::ZoneVersions/zone_versions> lists them. Simple DNS Plus stores
+versions from 6.0 on: before that it is a L<SimpleDNSPlus::Error::Unsupported>. A version
+the server does not have is its own error 404, as a L<SimpleDNSPlus::Error::HTTP>, like a
+zone it does not have.
+
 =head2 add_record
 
   $dns->add_record('example.com', Name => 'www.example.com', Type => 'A', Data => '192.0.2.1');
@@ -509,7 +529,9 @@ server and not a success.
 Takes the same as L</add_record>, and leaves the record that is given as the only one of
 its name and type: the others of that name and type are removed, however many there are,
 and the records of other types that the name has are left alone. Where there is none, the
-record is added.
+record is added. The new record has the TTL and the comment that it is given, and not the
+ones of the records it replaces: see L</THE TTL OF A RECORD> for what it gets with no
+C<TTL>.
 
 This is also how a zone is given another SOA record, which is never removed. A server may
 put a serial number of its own in it when the one that is given is not higher than the one
