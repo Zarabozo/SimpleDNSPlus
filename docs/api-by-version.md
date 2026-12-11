@@ -581,7 +581,7 @@ are not understood: 400 `Host name is required`.
 - `PUT` on an ID that exists changes `Notes` and `NoSign` and nothing else: the type, the
   algorithm and the size stay as they were, and the answer is still 200. `PUT` answers
   with the key. `Notes` as an empty text and `NoSign` as `false` take them out of the key.
-- The ID is found whatever the case of its letters, and is **not URL-decoded** (9.1): a
+- The ID is found whatever the case of its letters, and is **not URL-decoded** (8.0 and 9.1): a
   `PUT` to `.../dnsseckeys/my%20key` makes a key whose ID is `my%20key`, and the same
   path finds it again. So an ID with a space, a letter outside ASCII or anything else
   that a client has to escape cannot be made as it was meant, and a key that was given
