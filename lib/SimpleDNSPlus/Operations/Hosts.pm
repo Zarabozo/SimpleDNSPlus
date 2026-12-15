@@ -26,7 +26,7 @@ my $BYTE        = 256;
 
 # 5.0 drops the comment that comes with the address of a host, and writes one of its own
 # on the records that are added one by one.
-my $FIRST_WITH_COMMENTS_FOR_HOSTS = '5.2';
+my $FIRST_WITH_COMMENTS_FOR_HOSTS = '5.1';
 
 my $NO_ADDRESS =
   'A host is given one address at least: remove_host takes away the addresses it has';

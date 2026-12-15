@@ -14,7 +14,7 @@ plan skip_all => $reason if $reason;
 
 my $ZONE              = 'operations.sdnsplus-live.test';
 my $FIRST_WITH_V2     = 8;
-my $FIRST_WITH_GROUPS = 5.2;
+my $FIRST_WITH_GROUPS = 5.1;
 
 sub error_of {
   my ($code) = @_;

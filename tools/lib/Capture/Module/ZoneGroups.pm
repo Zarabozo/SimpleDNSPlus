@@ -27,7 +27,7 @@ my $DAY = '20260101';
 
 # 5.0 has no zone groups to change: every one of these operations is refused there before
 # anything is asked, so there is nothing to record.
-my $FIRST_WITH_GROUPS = 5.2;
+my $FIRST_WITH_GROUPS = 5.1;
 
 my %NUMBER = (v1 => 54, v2 => 55);
 

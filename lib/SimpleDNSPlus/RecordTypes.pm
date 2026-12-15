@@ -75,6 +75,9 @@ one was sent to a test server of every version from 5.0 to 9.1 and the zone was 
   6.0   CAA
   9.1   CERT DNSKEY HTTPS RRSIG SVCB
 
+5.1 is not in the table: it keeps the types of 5.0 and drops the others of the table,
+although it has the requests that came with 5.2.
+
 No version kept the records that were sent of the other types that were tried: ALIAS, APL,
 CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG,
 SMIMEA, SSHFP, URI and WKS. A record of any type is kept by every version in the generic

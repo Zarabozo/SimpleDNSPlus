@@ -8,6 +8,7 @@ disagree, this document follows the server.
 | Version | Build captured | API | HTTP server |
 |---|---|---|---|
 | 5.0 | 5.0.125 | v1, 12 commands | built in |
+| 5.1 | 5.1.138 | v1, 26 commands | built in |
 | 5.2 | 5.2.129 | v1, 26 commands | built in |
 | 5.3 | 5.3.104 | v1, 26 commands | Windows http.sys |
 | 6.0 | 6.0.120 | v1, 24 documented commands | http.sys |
@@ -35,7 +36,7 @@ disagree, this document follows the server.
   which version it is. This is the request the module sends when it has to find out, recorded
   in `00-detect.json`. The answer itself does not hold the version, on any server.
 - **`GET /getconfig`, the version in a body.** The configuration that v1 gives starts with
-  `<config Version="6.0.120.0" ...>` on 5.2, 5.3, 6.0 and 8.0. 5.0 does not have the command,
+  `<config Version="6.0.120.0" ...>` on 5.1, 5.2, 5.3, 6.0 and 8.0. 5.0 does not have the command,
   and neither does the v1 of 9.1; both answer 404, and so does 8.0 with its v1 switched off.
   Nothing in v2 says the version. The module asks for it when the `Server` header does not
   say the version, and the answers are in `00-detect.json` too.
@@ -44,7 +45,7 @@ disagree, this document follows the server.
   documentation says `proxy_pass` drops `Server` and `Date` from the answer and writes its own,
   unless `proxy_pass_header Server;` is set. Neither copies the original value into another
   header. Where the header is lost, the status of `GET /v2/statistics` still tells the API.
-- **Content type.** 5.0 and 5.2 write `charset=utf-8`; the http.sys versions write
+- **Content type.** 5.0 to 5.2 write `charset=utf-8`; the http.sys versions write
   `charset=UTF-8`.
 
 ## Authentication
@@ -53,7 +54,7 @@ These statements were checked by hand with the module and with `curl`, and are n
 fixtures, which were all recorded with Basic authentication. `xt/live/10-transport.t` switches
 6.0, 8.0 and 9.1 to Digest and back when it is asked to.
 
-- 5.0 and 5.2 have Basic authentication and nothing else. From 5.3 on the server has an option
+- 5.0 to 5.2 have Basic authentication and nothing else. From 5.3 on the server has an option
   for it: none, Basic, Digest, or Integrated (NTLM or Kerberos). On 5.3 and 6.0 it is the
   attribute `Auth` of the element `HTTPAPI` in the configuration, and on 8.0 and 9.1 the option
   `HTTPAPI_Auth`: 1 is Basic and 2 is Digest.
@@ -70,13 +71,13 @@ fixtures, which were all recorded with Basic authentication. `xt/live/10-transpo
   tried, and the server kept each as it was written. Every request is then answered, with
   credentials or without.
 - The user name is checked on every version, not only the password.
-- **5.0 and 5.2 authenticate the connection, not the request.** After one request with the
+- **5.0 to 5.2 authenticate the connection, not the request.** After one request with the
   right credentials, every later request on the same connection is answered, with no
   credentials or with wrong ones. 5.3 to 9.1 check each request. It matters behind a reverse
   proxy that keeps its connections to the server open and shares them between clients, as
   Apache does by default: after one authenticated request through it, 5.0 and 5.2 answered
-  everybody. Such a proxy needs connection reuse turned off (`disablereuse=On` on Apache's
-  `ProxyPass`) or its own access control.
+  everybody (5.1 was not tried through a proxy). Such a proxy needs connection reuse turned
+  off (`disablereuse=On` on Apache's `ProxyPass`) or its own access control.
 - Changing how the API is reached takes effect at once, through `PATCH /options` on 8.0 and
   9.1 (`HTTPAPI_Auth`, `HTTPAPI_Prefix`, `HTTPAPI_EnableV1`) and through `updateconfig` on 6.0
   (`Auth`, `Prefix`): the server restarts its HTTP listener and **the request that made the
@@ -94,7 +95,7 @@ fixtures, which were all recorded with Basic authentication. `xt/live/10-transpo
 Checked by hand on 5.3, 6.0, 8.0 and 9.1, with a certificate that each test server signed for
 itself.
 
-- 5.0 and 5.2 listen on an address and a port of their own and have plain HTTP only: their
+- 5.0 to 5.2 listen on an address and a port of their own and have plain HTTP only: their
   configuration is `<HTTPAPI Enabled IP Port Password>`.
 - 5.3 to 9.1 listen through Windows http.sys, on a URL prefix: `Prefix` in the configuration
   of 5.3 and 6.0, the option `HTTPAPI_Prefix` on 8.0 and 9.1. A prefix that begins with
@@ -135,11 +136,11 @@ on every version:
   parameters in the URL and the rest in the form.
 - POST with no body works for commands without parameters.
   From 5.3 on it must carry `Content-Length: 0`: http.sys answers 411 (Length Required) to a POST
-  without a length. 5.0 and 5.2 accept it either way. The same goes for a POST whose form is
+  without a length. 5.0 to 5.2 accept it either way. The same goes for a POST whose form is
   empty, which a client library may send with a `Content-Type` and no length (LWP does):
   `POST /clearcache` answered 411 on 5.3 and 6.0 until it said `Content-Length: 0`.
 - The command name is not case sensitive (`/ZONELIST` works).
-- `/zonelist/` (trailing slash) is 404 on 5.0 and 5.2 and works from 5.3 on.
+- `/zonelist/` (trailing slash) is 404 on 5.0 to 5.2 and works from 5.3 on.
 - Zone names are not case sensitive, and a trailing dot is accepted.
 - Zone data as a plain-text request body (`POST /updatezone?zone=...` with the file as the body)
   works only from 6.0 on; before that the answer is 406. The `data` form parameter works
@@ -152,28 +153,28 @@ default format comes back.
 
 The 9.1 column is 9.1 with the v1 option switched on.
 
-| Command | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
-|---|---|---|---|---|---|---|
-| `status` | yes | yes | yes | yes | yes | yes |
-| `zonelist` | `listtype` only | yes | yes | yes | yes | yes |
-| `getzone` | yes | yes | yes | yes | yes | yes |
-| `updatezone` | yes | yes | yes | yes | yes | yes |
-| `removezone` | yes | yes | yes | yes | yes | yes |
-| `addrecord`, `updaterecord`, `removerecord` | yes | yes | yes | yes | yes | yes |
-| `updatehost` | yes | yes | yes | yes | yes | yes |
-| `clearcache` | yes | yes | yes | yes | yes | yes |
-| `reloadall`, `loadzone` | yes | yes | yes | undocumented | undocumented | undocumented |
-| `zonestatus` | no | yes | yes | yes | yes | yes |
-| `suspendzone`, `resumezone` | no | yes | yes | yes | yes | yes |
-| `zonegrouplist`, `addzonegroup`, `renamezonegroup`, `removezonegroup` | no | yes | yes | yes | yes | yes |
-| `getconfig` | no | yes | yes | yes | yes | no |
-| `addaliaszone`, `aliaszonelist` | no | yes | yes | no | no | no |
-| `zoneversions`, `getzoneversion` | no | no | no | yes | yes | yes |
+| Command | 5.0 | 5.1 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|---|---|---|---|---|---|---|
+| `status` | yes | yes | yes | yes | yes | yes | yes |
+| `zonelist` | `listtype` only | yes | yes | yes | yes | yes | yes |
+| `getzone` | yes | yes | yes | yes | yes | yes | yes |
+| `updatezone` | yes | yes | yes | yes | yes | yes | yes |
+| `removezone` | yes | yes | yes | yes | yes | yes | yes |
+| `addrecord`, `updaterecord`, `removerecord` | yes | yes | yes | yes | yes | yes | yes |
+| `updatehost` | yes | yes | yes | yes | yes | yes | yes |
+| `clearcache` | yes | yes | yes | yes | yes | yes | yes |
+| `reloadall`, `loadzone` | yes | yes | yes | yes | undocumented | undocumented | undocumented |
+| `zonestatus` | no | yes | yes | yes | yes | yes | yes |
+| `suspendzone`, `resumezone` | no | yes | yes | yes | yes | yes | yes |
+| `zonegrouplist`, `addzonegroup`, `renamezonegroup`, `removezonegroup` | no | yes | yes | yes | yes | yes | yes |
+| `getconfig` | no | yes | yes | yes | yes | yes | no |
+| `addaliaszone`, `aliaszonelist` | no | yes | yes | yes | no | no | no |
+| `zoneversions`, `getzoneversion` | no | no | no | no | yes | yes | yes |
 
 "Undocumented" means the command answers 200 although the server's own API definition no
 longer lists it.
 
-`updateconfig`, `pluginstate`, `getpluginconfig` and `updatepluginconfig` exist from 5.2 on but
+`updateconfig`, `pluginstate`, `getpluginconfig` and `updatepluginconfig` exist from 5.1 on but
 were only probed with unknown plug-ins (404); they are not captured yet.
 
 A command a version does not have answers 404, exactly like an unknown zone. The answer cannot
@@ -187,11 +188,12 @@ tell the two apart, so the client has to know the command table.
 `<status><section id text><item id text value valueText? /></section></status>`.
 
 From 5.2 on the XML declaration says `encoding="utf-16"` while the bytes and the `Content-Type`
-are UTF-8. A strict XML parser refuses that, so the declaration has to be ignored.
+are UTF-8. A strict XML parser refuses that, so the declaration has to be ignored. 5.0 and 5.1
+declare no encoding and write the whole answer on one line.
 
 ### Zone list
 
-| Request | 5.0 | 5.2 and later |
+| Request | 5.0 | 5.1 and later |
 |---|---|---|
 | `/zonelist` | names, one per line | the same |
 | `?listtype=xml` | XML | XML |
@@ -201,7 +203,7 @@ are UTF-8. A strict XML parser refuses that, so the declaration has to be ignore
 | `?zonegroup=N` | filters; the `group` attribute is then left out of the XML | the same |
 
 `listtype=xml` is the one spelling that gives XML on every version. When both are given,
-`format` wins from 5.2 on.
+`format` wins from 5.1 on.
 
 XML: `<zones><zone name type="primary|secondary" group primaryIP? suspended="true"? /></zones>`.
 `suspended` is present only when true. An unknown group gives an empty list, not an error. Lines
@@ -225,12 +227,12 @@ end in CRLF.
 
 A reader of these files must therefore handle both a hand-written layout and the server's own.
 
-### Zone status (5.2 and later)
+### Zone status (5.1 and later)
 
 `<zonestatus name file serial group suspended loaded type primaryIP? expired? lastRefresh?
 nextRefresh? />`
 
-- 5.2 and 5.3 label this XML `text/plain`; 6.0 and later `text/xml`.
+- 5.1 to 5.3 label this XML `text/plain`; 6.0 and later `text/xml`.
 - From 6.0 on `file` is `-` (zones are no longer files) and a secondary zone without data has
   `serial="-"`; before that it is `0`.
 
@@ -253,29 +255,29 @@ named:
   sent whenever one changes.
 - **`zonegroup` is not checked.** Any number is taken, on every version, and the lists then
   report the zone in a group that does not exist. v2 refuses the same with 400.
-- A suspended primary zone that is sent again is resumed by 5.2 and stays suspended on 6.0 and
-  8.0. A secondary zone that is sent its `masterip` again is resumed on every version tried.
+- A suspended primary zone that is sent again is resumed by 5.2 and stays suspended on 5.1, 6.0
+  and 8.0. A secondary zone that is sent its `masterip` again is resumed on every version tried.
 - `data` for a secondary zone answers 200 on every version from 5.0 to 8.0 and **makes the zone
   a primary one** with the records that were sent. In v2, `PUT .../masterfile` and
   `PATCH .../records` for a secondary zone are 400 `Cannot update records for secondary zone`
   on 8.0 and 9.1, and the zone stays as it was. `addrecord` to one is 406 `zone is not
-  primary`, from 5.2 to 8.0. The module asks what the zone is before it sends a zone file, and
+  primary`, from 5.1 to 8.0. The module asks what the zone is before it sends a zone file, and
   refuses.
 - Every command that changes something works as a POST with a form: `updatezone` and
-  `removezone` on every version, `suspendzone`, `resumezone` and the zone group commands from 5.2.
+  `removezone` on every version, `suspendzone`, `resumezone` and the zone group commands from 5.1.
 
 `/status` as text starts with `Simple DNS Plus (NAME) - Status` on every version, NAME being the
 name of the server: the same name that v2 puts in the SOA and NS records of a zone it makes
 without data.
 
-### Zone groups (5.2 and later)
+### Zone groups (5.1 and later)
 
 - `addzonegroup?name=` answers with the new id as plain text. Ids are not reused.
 - `zonegrouplist` gives `id name` lines, or `<zonegroups><zonegroup id name /></zonegroups>`.
 - **`removezonegroup` on a group that has zones removes those zones too**, without a warning.
 - **`removezonegroup?id=0` on 5.2 and 5.3 removes every zone that is in no group**: see
   [Requests that destroy data](#requests-that-destroy-data). 6.0 answers 406
-  `zone group 0 not found`.
+  `zone group 0 not found`. It was not tried on 5.1.
 - 5.0 has no group commands, but its `updatezone` accepts `zonegroup` and its lists report it.
 - 5.3 writes a group name in lower case when the name comes in the URL of a GET:
   `addzonegroup?name=Capture group` is stored as `capture group`. The same name in the form of
@@ -290,7 +292,7 @@ without data.
   group has, and 406 `Invalid 'id' parameter` for one that is not a number. `renamezonegroup`
   answers that for `id=0` as well.
 
-### Alias zones (5.2 and 5.3 only)
+### Alias zones (5.1 to 5.3 only)
 
 `addaliaszone?zone=&aliasfor=` and `aliaszonelist?zone=` (`<aliaszones for><zone name group
 /></aliaszones>`). An alias shows in the zone list as an ordinary primary zone and shares the
@@ -326,7 +328,7 @@ file of its target. Asking for the aliases of an alias returns the target.
   `@` is the zone itself.
 - The type is not case sensitive.
 - 5.0 does not keep the `comment` of `addrecord` and `updaterecord`: it writes one of its
-  own on the record, `Added via HTTP API at <date and time>`. From 5.2 on the comment that
+  own on the record, `Added via HTTP API at <date and time>`. From 5.1 on the comment that
   was sent is kept. A comment in a zone file is kept by 5.0 too.
 - A record added with no `ttl` has the `$TTL` of the zone file, on 5.0 to 6.0: it is written
   with no TTL on its line, and answered over DNS with that `$TTL`.
@@ -348,7 +350,7 @@ file of its target. Asking for the aliases of an alias returns the target.
   The other records of the name stay in every case.
 - `updatehost` has no `ttl`: one that is sent is ignored. The record is written with no TTL on
   its line, also when it replaces a record that had one, so it has the `$TTL` of the file.
-- 5.0 does not keep the `comment` of `updatehost`, and writes none of its own. From 5.2 on it
+- 5.0 does not keep the `comment` of `updatehost`, and writes none of its own. From 5.1 on it
   is kept.
 - The zone is the longest primary zone that the name ends with, and the name of a zone is a
   host of it. The answer names the zone: `(zone=example.com)`. The name is taken with a dot
@@ -356,32 +358,35 @@ file of its target. Asking for the aliases of an alias returns the target.
   `hostname not in any primary zone here`. A host of a suspended zone is updated as any other.
 - A name that has a CNAME record: 406 `CNAME-record already exists for name`.
 - The parameters are read from a form as well as from the URL.
-- All of the above is the same on 5.0, 5.2, 5.3, 6.0 and 8.0.
+- All of the above is the same on 5.0, 5.2, 5.3, 6.0 and 8.0, and on 5.1 as far as its
+  recording goes.
 
 Record types `addrecord` accepts:
 
-| Type | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
-|---|---|---|---|---|---|---|
-| A, AAAA, AFSDB, CNAME, DNAME, HINFO, LOC, MX, NAPTR, NS, PTR, RP, SPF, SRV, TXT | yes | yes | yes | yes | yes | yes |
-| DS | no | yes | yes | yes | yes | yes |
-| TLSA | no | no | yes | yes | yes | yes |
-| CAA | no | no | no | yes | yes | yes |
-| HTTPS, SVCB | no | no | no | no | no | yes |
-| ALIAS, SSHFP | no | no | no | no | no | no |
-| URI | no | no | no | no | no | no |
+| Type | 5.0 | 5.1 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|---|---|---|---|---|---|---|
+| A, AAAA, AFSDB, CNAME, DNAME, HINFO, LOC, MX, NAPTR, NS, PTR, RP, SPF, SRV, TXT | yes | yes | yes | yes | yes | yes | yes |
+| DS | no | no | yes | yes | yes | yes | yes |
+| TLSA | no | no | no | yes | yes | yes | yes |
+| CAA | no | no | no | no | yes | yes | yes |
+| HTTPS, SVCB | no | no | no | no | no | no | yes |
+| ALIAS, SSHFP | no | no | no | no | no | no | no |
+| URI | no | no | no | no | no | no | no |
 
 "No" here means the sample record was refused, with `invalid record type` or, for SSHFP on every
-version and ALIAS from 5.3 on, `invalid record data`. Several other spellings of the data were
-tried by hand on 6.0 and refused the same way. v2 gives the same table on 8.0 and 9.1.
+version, ALIAS from 5.3 on and DS on 5.1, `invalid record data`. Several other spellings of the
+data were tried by hand on 6.0 and refused the same way. v2 gives the same table on 8.0 and 9.1.
 
 Every type of the table of the next section was later sent with `addrecord` to 5.0, 5.2, 5.3,
 6.0 and 8.0, and with a v2 `PATCH` to 8.0 and 9.1, each to the versions that keep it in a zone
-file: all were taken and read back with their type. So a version takes in one record what it
-keeps in a zone file, with one exception: the generic form of RFC 3597 (`TYPE65534` with
-`\# 4 0A000001`), which every version keeps in a zone file, is refused by `addrecord`,
-`updaterecord` and `removerecord` with data (406 `invalid record data`) and by a v2 `PATCH`
-that has its data (400 `Failed to parse record data`). Such a record is removed by its name and
-type, without data, through both.
+file: all were taken and read back with their type. 5.1 was also sent each type that it drops
+in a zone file, and refused them all: CAA, HTTPS, SVCB and TLSA with
+`invalid record type`, and DHCID, DLV, DS, NSEC, NSEC3, NSEC3PARAM, CERT, DNSKEY and RRSIG with
+`invalid record data`. So a version takes in one record what it keeps in a zone file, with one
+exception: the generic form of RFC 3597 (`TYPE65534` with `\# 4 0A000001`), which every version
+keeps in a zone file, is refused by `addrecord`, `updaterecord` and `removerecord` with data
+(406 `invalid record data`) and by a v2 `PATCH` that has its data (400 `Failed to parse record data`). Such a record is removed by its name and type, without
+data, through both.
 
 The data that reads back is the server's way of writing what was sent: hexadecimal in capitals
 (DS, DLV), `0 07` for `0 7` in a LOC record, an NSAP address without its dots, base 32 in
@@ -393,7 +398,7 @@ Each record keeps the TTL it was given, and the records of one name and type are
 with one TTL in a DNS query, as RFC 2181 wants. Asked over DNS after adding two A records of
 a name with different TTLs:
 
-| | 5.0, 5.3, 6.0, 8.0 | 9.1 |
+| | 5.0, 5.1, 5.3, 6.0, 8.0 | 9.1 |
 |---|---|---|
 | TTL of both records in the answer | the lowest of the two | the one of the first record |
 
@@ -402,8 +407,9 @@ line, and none on the lines after it, which a reader takes for the `$TTL` of the
 9.1 themselves do, when they are sent such a file). So the TTL of each record of the set is not
 in the file: 8.0 and 9.1 list the TTL of each in `GET .../records`, and on 6.0 there is no way
 to read them. 8.0 answers a DNS query as 6.0 does, whichever API the records were added
-through. 5.3
-writes the TTL of each record on its line; what 5.0 and 5.2 write was not looked at.
+through. 5.1 and 5.3 write the TTL of each record on its line; what 5.0 and 5.2 write was not
+looked at. On 5.1 that is so for records that were added one by one: records of a set that came
+in a zone file all have the lowest TTL of the set once the server writes the zone again.
 
 ### Record types in a zone file
 
@@ -425,26 +431,32 @@ A client that sends a zone file can only know what was kept by reading the zone 
 More types were tried in a zone file alone, one record of each, on every version. 8.0 did
 with each of them what 6.0 does, through both of its APIs:
 
-| Type | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
-|---|---|---|---|---|---|---|
-| A6, ATMA, MB, MG, MINFO, MR, NSAP, RT, X25 | kept | kept | kept | kept | kept | kept |
-| DHCID, DLV, NSEC, NSEC3, NSEC3PARAM | dropped | kept | kept | kept | kept | kept |
-| CERT, DNSKEY, RRSIG | dropped | dropped | dropped | dropped | dropped | kept |
-| APL, CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG, SMIMEA, WKS | dropped | dropped | dropped | dropped | dropped | dropped |
+| Type | 5.0 | 5.1 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|---|---|---|---|---|---|---|
+| A6, ATMA, MB, MG, MINFO, MR, NSAP, RT, X25 | kept | kept | kept | kept | kept | kept | kept |
+| DHCID, DLV, NSEC, NSEC3, NSEC3PARAM | dropped | dropped | kept | kept | kept | kept | kept |
+| CERT, DNSKEY, RRSIG | dropped | dropped | dropped | dropped | dropped | dropped | kept |
+| APL, CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG, SMIMEA, WKS | dropped | dropped | dropped | dropped | dropped | dropped | dropped |
 
 A second form of SSHFP (`4 2` and 64 hexadecimal digits) was dropped like the first. "Dropped"
 is what happened to the one record that was sent: a type may have another form that a server
 keeps. `SimpleDNSPlus::RecordTypes` holds both tables as the first version that keeps each
 type, and `xt/live/31-zone-files.t` sends every one of them to every server it is given.
-These types were not tried with `addrecord` or through the records of v2.
+These types were not tried with `addrecord` or through the records of v2, but on 5.1, which
+refuses those of the last line.
+
+ISDN is one with another form. The record that every version was sent had one text, the number
+(`"150862028003217"`), and 5.1 refuses that with `addrecord` as `invalid record data`. With two
+texts, the number and the subaddress (`"150862028003217" "004"`), 5.1 keeps it, in a zone file
+and with `addrecord`. The other versions were not sent that form.
 
 ## v1: errors
 
 | Status | When | Body |
 |---|---|---|
-| 401 | no or wrong credentials | 5.0, 5.2: `*Error 401 Authorization Required*`; 5.3, 6.0: `Unauthorized`; 8.0, 9.1: empty |
-| 404 | unknown zone, unknown command, unknown version or plug-in | 5.0, 5.2: `*Error 404 Document Not Found*`; 5.3, 6.0: `Not Found`; 8.0, 9.1: empty |
-| 406 | missing or invalid parameter | either a specific `*Error: ...*` line, or the generic `*Error 406 Not Acceptable*` (5.0, 5.2), `Not acceptable` (5.3, 6.0), empty (8.0, 9.1) |
+| 401 | no or wrong credentials | 5.0 to 5.2: `*Error 401 Authorization Required*`; 5.3, 6.0: `Unauthorized`; 8.0, 9.1: empty |
+| 404 | unknown zone, unknown command, unknown version or plug-in | 5.0 to 5.2: `*Error 404 Document Not Found*`; 5.3, 6.0: `Not Found`; 8.0, 9.1: empty |
+| 406 | missing or invalid parameter | either a specific `*Error: ...*` line, or the generic `*Error 406 Not Acceptable*` (5.0 to 5.2), `Not acceptable` (5.3, 6.0), empty (8.0, 9.1) |
 
 Specific messages seen, the same on every version that has the command:
 `'name' parameter is required` (also `type`, `data`, `host`), `invalid record data`,
@@ -459,7 +471,7 @@ Things to know:
 - `addrecord` to an unknown zone is 406 `zone does not exist`, while `getzone` of an unknown
   zone is 404.
 - 5.0 does not check zone data: `updatezone` with text that is not a zone file answers 200 and
-  creates the zone. 5.2 and later answer 406.
+  creates the zone. 5.1 and later answer 406.
 - 5.0 appends the success line to two error answers
   (`*Error: Record already exists*OK - Added A-record ...`) with status 406. The record is not
   added; the status code is the thing to trust.
@@ -658,7 +670,7 @@ and never sends another.
 ### Statistics
 
 The sections are the same on every version and in both APIs (`general`, `InReq`, `DropReq`,
-`OutResp`, `OutReq`, `InResp`); the items in them are not (27 to 35 of them, by version). On
+`OutResp`, `OutReq`, `InResp`); the items in them are not (25 to 35 of them, by version). On
 8.0 the XML of v1 and the JSON of v2 have the same sections and items. Every `value` seen was
 a whole number. `ReqPerSec` is only in v2.
 
@@ -693,7 +705,7 @@ Unlike v1, an unknown zone and an unknown path can be told apart.
 | Host update in a suspended zone | done | 400 |
 | Suspend an already suspended zone | 200 | 204 |
 | DNSSEC, IP blocking, single options | no | yes |
-| Alias zones | 5.2 and 5.3 only | no |
+| Alias zones | 5.1 to 5.3 only | no |
 
 The `both-*` fixtures of 8.0 hold the same zone read through both APIs.
 
@@ -719,6 +731,8 @@ The one of 5.3 is a failed answer: the server takes the new setting, restarts it
 then cannot finish answering the request that asked (`Cannot close stream until all bytes are
 written`, says its error report). 6.0, 8.0 and 9.1 drop the connection at that point and go on.
 
+`OPTIONS` was not tried on 5.1.
+
 For the module this means: never send `OPTIONS`, never send an empty zone file, check addresses
 before sending them, and never ask for another type for a zone. It has no method for
 `updateconfig`.
@@ -730,12 +744,12 @@ These answer as if nothing were wrong and remove far more than they say.
 | Version | Request | What it does |
 |---|---|---|
 | 5.2, 5.3 | `removezonegroup?id=0` | Answers 200 `OK - zone group removed` and **deletes every zone that is in no group**, which on most servers is every zone |
-| v1, 5.2 and later | `removezonegroup?id=N` for a group that has zones | Deletes those zones with the group, and answers 200 |
+| v1, 5.1 and later | `removezonegroup?id=N` for a group that has zones | Deletes those zones with the group, and answers 200 |
 
 0 is not a zone group: it is what a zone in no group has for one, so the first is the second
 applied to the zones that have no group. It was found on 2026-12-10 with a server that had no
 zones, and then confirmed with one zone made for it. 6.0 answers 406 `zone group 0 not found`.
-It was not tried on 8.0, nor on 9.1 with its API v. 1 turned on. The API v. 2 has no such
+It was not tried on 5.1 or 8.0, nor on 9.1 with its API v. 1 turned on. The API v. 2 has no such
 request: its list of groups has no item for 0, and it refuses to drop a group that has zones.
 
 For the module this means: refuse 0 for the number of a group before anything is sent, and look

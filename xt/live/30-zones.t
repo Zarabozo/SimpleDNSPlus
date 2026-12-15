@@ -18,7 +18,7 @@ my $UNKNOWN           = 'zones-none.sdnsplus-live.test';
 my $PRIMARY_IP        = '192.0.2.200';
 my $OTHER_IP          = '192.0.2.201';
 my $NO_SUCH_GROUP     = 99_999;
-my $FIRST_WITH_STATUS = 5.2;
+my $FIRST_WITH_STATUS = 5.1;
 
 sub error_of {
   my ($code) = @_;

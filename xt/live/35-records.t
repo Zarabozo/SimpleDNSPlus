@@ -19,7 +19,7 @@ plan skip_all => $reason if $reason;
 my $ZONE                = 'records.sdnsplus-live.test';
 my $UNKNOWN             = 'records-none.sdnsplus-live.test';
 my $SOA                 = "ns1.$ZONE. hostmaster.$ZONE.";
-my $FIRST_WITH_COMMENTS = 5.2;
+my $FIRST_WITH_COMMENTS = 5.1;
 my %SAMPLE              = Local::RecordSamples->of_zone($ZONE);
 
 sub error_of {

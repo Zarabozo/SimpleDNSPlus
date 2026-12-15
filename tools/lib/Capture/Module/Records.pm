@@ -25,7 +25,7 @@ my $NEW_SOA = "$SOA 2030010101 7200 900 1209600 3600";
 
 # 5.0 does not keep the comment of a record that is sent in a command, and suspends no
 # zone.
-my $FIRST_WITH_MORE = 5.2;
+my $FIRST_WITH_MORE = 5.1;
 
 my %NUMBER = (v1 => 60, v2 => 61);
 
