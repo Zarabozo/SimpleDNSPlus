@@ -10,6 +10,9 @@
 #
 # The user name and password come from SDNSPLUS_TEST_USER and SDNSPLUS_TEST_PASS.
 #
+# LAN addresses and stored passwords are never recorded. What else a server says of where it
+# is, such as its name or its folders, is replaced with --hide TEXT=REPLACEMENT.
+#
 # Some versions crash on requests they do not expect. A server that stops answering ends
 # its run, unless --recover says how many seconds to wait for its service to be restarted.
 
@@ -53,14 +56,16 @@ STDOUT->autoflush(1);
 exit main();
 
 sub main {
-  my %option = (out => "$Bin/../t/fixtures/capture", target => [], only => 'all');
-  GetOptions(\%option, 'target=s@', 'out=s', 'only=s', 'recover=i', 'verbose!')
+  my %option = (out => "$Bin/../t/fixtures/capture", target => [], hide => [], only => 'all');
+  GetOptions(\%option, 'target=s@', 'out=s', 'only=s', 'hide=s@', 'recover=i', 'verbose!')
     or die
     "Usage: $0 --target NAME=URL [--target ...] [--out DIR] [--only v1|v2|layout|detect|module|module-AREA]"
-    . " [--recover SECONDS] [--verbose]\n";
+    . " [--hide TEXT=REPLACEMENT ...] [--recover SECONDS] [--verbose]\n";
   die "Give at least one --target NAME=URL\n" if !@{ $option{target} };
   my $user = $ENV{SDNSPLUS_TEST_USER} // die "Set SDNSPLUS_TEST_USER\n";
   my $pass = $ENV{SDNSPLUS_TEST_PASS} // die "Set SDNSPLUS_TEST_PASS\n";
+
+  my @hidden = map { _pair_to_hide($_) } @{ $option{hide} };
 
   for my $target (@{ $option{target} }) {
     my ($name, $base) = $target =~ /\A([^=]+)=(.+)\z/
@@ -75,11 +80,19 @@ sub main {
         out     => $option{out},
         verbose => $option{verbose},
         recover => $option{recover},
+        hidden  => \@hidden,
       );
     };
     eval { capture_server($recorder, $option{only}); 1 } or warn "$name: stopped: $@\n";
   }
   return 0;
+}
+
+sub _pair_to_hide {
+  my ($given) = @_;
+  my ($text, $replacement) = $given =~ /\A([^=]+)=(.+)\z/
+    or die "Bad --hide '$given': expected TEXT=REPLACEMENT\n";
+  return [$text, $replacement];
 }
 
 sub capture_server {

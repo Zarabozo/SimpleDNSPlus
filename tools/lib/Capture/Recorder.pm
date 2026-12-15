@@ -49,6 +49,7 @@ sub new {
     exchanges => [],
     verbose   => $arg{verbose},
     recover   => $arg{recover} // 0,
+    hidden    => $arg{hidden}  // [],
   };
   return bless $self, $class;
 }
@@ -249,10 +250,13 @@ sub _response_record {
 
 # Fixtures are published, so nothing that identifies the test network or opens a server
 # may stay in them: LAN addresses become documentation addresses (RFC 5737), and stored
-# passwords, which the API returns in a reversible form, are blanked.
+# passwords, which the API returns in a reversible form, are blanked. Whoever makes the
+# recording says what else is to be replaced. It is replaced in the requests as well, or a
+# replay would not find them: the module sends the name of the server back in a new zone.
 sub _sanitize {
   my ($self, $text) = @_;
   return $text if !defined $text;
+  $text =~ s/\Q$_->[0]\E/$_->[1]/gi for @{ $self->{hidden} };
 
   # The address also turns up inside URL-encoded links, right after an escape like %2f.
   my $address_start = qr/(?<![.\d])|(?<=%[[:xdigit:]]{2})/;
