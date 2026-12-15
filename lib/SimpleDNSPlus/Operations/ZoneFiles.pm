@@ -12,7 +12,7 @@ use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::XML;
 use SimpleDNSPlus::ZoneFile;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 SimpleDNSPlus::Operations->declare(
   set_zone_file => { v1 => '5.0', v2 => '8.0' },

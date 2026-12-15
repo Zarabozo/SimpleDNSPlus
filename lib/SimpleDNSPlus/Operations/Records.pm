@@ -11,7 +11,7 @@ use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::Record;
 use SimpleDNSPlus::ZoneFile;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 SimpleDNSPlus::Operations->declare(
   add_record      => { v1 => '5.0', v2 => '8.0' },

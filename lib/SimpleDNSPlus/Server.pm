@@ -9,7 +9,7 @@ use Carp ();
 use SimpleDNSPlus::Error::Invalid;
 use SimpleDNSPlus::Error::Unsupported;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 # A warning from here is about the line that called SimpleDNSPlus, not about its insides.
 our @CARP_NOT = ('SimpleDNSPlus');
