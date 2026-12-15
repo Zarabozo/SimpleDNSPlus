@@ -88,7 +88,7 @@ sub suspend_zone {
 }
 
 # The number of a zone group for the tests, which is made when it is not there. A server
-# before 5.2 has no request about groups and takes any number for one.
+# before 5.1 has no request about groups and takes any number for one.
 sub zone_group {
   my ($class, $dns, $has_group_requests) = @_;
   return $GROUP_BEFORE_REQUESTS if !$has_group_requests;

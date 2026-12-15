@@ -23,7 +23,7 @@ my $SECONDARY_ZONE    = 'files-secondary.sdnsplus-live.test';
 my $UNKNOWN           = 'files-none.sdnsplus-live.test';
 my $PRIMARY_IP        = '192.0.2.200';
 my $FILES             = 'Local::ZoneFiles';
-my $FIRST_WITH_STATUS = 5.2;
+my $FIRST_WITH_STATUS = 5.1;
 my $FIRST_MODERN      = 6.0;
 
 # A record of each type of the table, as it was sent when the table was made.

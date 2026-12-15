@@ -25,7 +25,7 @@ my $NEW_TTL        = 7200;
 
 # 5.0 has no zone groups to make, and takes any number for one.
 my $GROUP_ON_5_0      = 7;
-my $FIRST_WITH_GROUPS = 5.2;
+my $FIRST_WITH_GROUPS = 5.1;
 
 # The day the module is told it is, so that a zone it makes is the same on any day.
 my $DAY    = '20260101';

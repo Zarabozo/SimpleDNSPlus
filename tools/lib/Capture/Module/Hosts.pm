@@ -28,7 +28,7 @@ my $FILE = _zone_file($ZONE, "home\tIN\tAAAA\t2001:db8::1", "home\tIN\tTXT\t\"st
 my $INNER_FILE = _zone_file($INNER);
 
 # 5.0 keeps no comment that comes with an address, and suspends no zone.
-my $FIRST_RECENT = 5.2;
+my $FIRST_RECENT = 5.1;
 
 # The day the module is told it is, so that a zone it makes is the same on any day.
 my $DAY    = '20260101';

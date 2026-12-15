@@ -27,7 +27,7 @@ my $NO_SERIAL = 1;
 # 5.0 has no zone groups to make, and takes any number for one. Nor does it suspend. A
 # comment keeps the characters outside ASCII from 6.0 on.
 my $GROUP_ON_5_0           = 7;
-my $FIRST_WITH_GROUPS      = 5.2;
+my $FIRST_WITH_GROUPS      = 5.1;
 my $FIRST_WITH_ANY_COMMENT = 6.0;
 
 my %NUMBER = (v1 => 52, v2 => 53);

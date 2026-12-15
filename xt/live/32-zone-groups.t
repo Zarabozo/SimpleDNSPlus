@@ -20,7 +20,7 @@ my $RENAMED           = 'sdnsplus-live Groups Renamed';
 my $OTHER_LETTERS     = ' sdnsplus-live señales ';
 my @NAMES             = ($NAME, $SECOND_NAME, $RENAMED, $OTHER_LETTERS);
 my $FAR_AWAY          = 1000;
-my $FIRST_WITH_GROUPS = 5.2;
+my $FIRST_WITH_GROUPS = 5.1;
 
 sub error_of {
   my ($code) = @_;
